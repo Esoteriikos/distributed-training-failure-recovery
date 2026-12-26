@@ -2,15 +2,13 @@
 
 import pytest
 
+from agent import TOLERANCE
 from dtfr.metrics import compare
 
 pytestmark = pytest.mark.jobs
 
 STEPS, BATCH = 14, 12
 COMMON = [f"--steps={STEPS}", "--ckpt-every=4", "--hang-timeout=4", "--warmup-timeout=60"]
-# Ranks sum the same numbers in another order when their count changes, and the difference
-# grows through the optimizer. The losses are around 4 and move by about 0.05 a step.
-TOLERANCE = 2e-3
 
 
 @pytest.fixture(scope="module")
@@ -25,6 +23,7 @@ def check(r, undisturbed, kind, world):
     assert diff["same_steps"] and diff["steps_compared"] == STEPS
     assert all(c["samples"] == BATCH for c in r["curve"])
     assert r["samples"] == undisturbed["samples"] == STEPS * BATCH
+    print("max loss difference", diff["max_loss_diff"])
     assert diff["max_loss_diff"] < TOLERANCE
     assert r["final_world"] == world
     assert [f["kind"] for f in r["failures"]] == [kind]

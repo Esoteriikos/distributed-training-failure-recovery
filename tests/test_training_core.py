@@ -48,15 +48,17 @@ def test_layout_owns_every_parameter_once(world):
 
 
 def test_adam_matches_torch():
+    """Both get the same gradients. With gradients from backward() the comparison would be
+    about the key bias, whose true gradient is zero: Adam scales its rounding noise up."""
     ours, ref = (build_model(MODEL, 1, CPU) for _ in range(2))
     opt, ref_opt = ShardedAdam(ours, 0, 1, lr=1e-2), torch.optim.Adam(ref.parameters(), lr=1e-2)
     g = torch.Generator().manual_seed(0)
     for _ in range(5):
-        x, y = torch.randint(20, (2, 4, 8), generator=g)
-        for model, o in ((ours, opt), (ref, ref_opt)):
-            o.zero_grad()
-            model(x, y).backward()
-            o.step()
+        for a, b in zip(ours.parameters(), ref.parameters(), strict=True):
+            a.grad = torch.randn(a.shape, generator=g)
+            b.grad = a.grad.clone()
+        opt.step()
+        ref_opt.step()
     for a, b in zip(ours.parameters(), ref.parameters(), strict=True):
         torch.testing.assert_close(a, b, atol=1e-6, rtol=1e-5)
 
