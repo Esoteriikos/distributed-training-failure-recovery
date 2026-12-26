@@ -172,7 +172,7 @@ class Trainer:
         unflatten_into(snap.model, list(self.model.parameters()))
         self.make_optimizer(new_layout(snap, members))
         self.opt.updates = snap.updates
-        sent = move_shards(snap, self.opt, self.comm)
+        sent = move_shards(snap, self.opt, self.comm, self.cfg.peer_copies)
         self.log(event="moved", sent_bytes=4 * sent, shard_bytes=4 * self.opt.flat.numel())
         self.step = snap.step
         self.start_training()
@@ -220,7 +220,7 @@ class Trainer:
         self.model_cfg = ModelConfig(
             len(self.data.vocab), cfg.context, cfg.d_model, cfg.n_heads, cfg.n_layers
         )
-        self.snaps = Snapshots(self.device)
+        self.snaps = Snapshots(self.device, cfg.peer_copies)
         try:
             self.open_generation(self.start.gen, self.start.members)
             self.make_optimizer()

@@ -3,6 +3,7 @@
 import json
 import queue
 import threading
+from itertools import combinations
 
 import pytest
 import torch
@@ -92,8 +93,8 @@ def assert_state(opt, step):
         assert torch.equal(opt.flat[s], whole[i])
 
 
-def snapshot_all(world, steps):
-    snaps = {w: Snapshots(CPU) for w in range(world)}
+def snapshot_all(world, steps, copies=1):
+    snaps = {w: Snapshots(CPU, copies) for w in range(world)}
     for step in steps:
 
         def take(w, comm, step=step):
@@ -151,6 +152,41 @@ def test_interrupted_exchange_keeps_the_previous_snapshot():
         assert_state(opt, 6)
 
     on_ranks([0, 1], restore)
+
+
+@pytest.mark.parametrize("world,copies,dead", [(4, 2, [1, 2]), (4, 3, [0, 1, 2]), (3, 9, [0, 1])])
+def test_more_copies_survive_neighbours_dying_together(world, copies, dead):
+    snaps = snapshot_all(world, [6], copies)
+    survivors = [w for w in range(world) if w not in dead]
+    with pytest.raises(ShardLost):
+        find_holders(list(range(world)), survivors, copies=1)
+
+    def restore(w, comm):
+        snap = snaps[w].newest
+        _, opt = make_rank(comm.rank, comm.world, layout=new_layout(snap, survivors))
+        opt.updates = snap.updates
+        move_shards(snap, opt, comm, copies)
+        assert_state(opt, 6)
+
+    on_ranks(survivors, restore)
+
+
+@pytest.mark.parametrize("world", [4, 6, 8])
+@pytest.mark.parametrize("copies", [1, 2, 3])
+def test_any_loss_up_to_the_number_of_copies_is_survived(world, copies):
+    ranks = list(range(world))
+
+    def survived(lost):
+        try:
+            find_holders(ranks, [r for r in ranks if r not in lost], copies)
+        except ShardLost:
+            return False
+        return True
+
+    assert all(survived(lost) for lost in combinations(ranks, copies))
+    if copies + 1 < world:  # one more loss is fatal exactly when they are all in a row
+        fatal = [lost for lost in combinations(ranks, copies + 1) if not survived(lost)]
+        assert len(fatal) == world
 
 
 def test_state_survives_one_loss_after_another():

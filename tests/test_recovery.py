@@ -62,6 +62,14 @@ def test_peer_goes_to_disk_when_neighbours_die_together(job, undisturbed):
     assert compare(r, undisturbed)["max_loss_diff"] < TOLERANCE
 
 
+def test_two_copies_keep_that_in_memory(job, undisturbed):
+    kills = ["--inject=kill@7:0", "--inject=kill@7:1"]
+    r = job(3, "--mode=peer", "--peer-copies=2", *COMMON, *kills)
+    assert r["final_world"] == 1 and r["steps"] == STEPS
+    assert max(f["steps_lost"] for f in r["failures"]) <= 1
+    assert compare(r, undisturbed)["max_loss_diff"] < TOLERANCE
+
+
 def test_slow_rank_is_kept(job, undisturbed):
     r = job(3, "--mode=peer", *COMMON, "--inject=slow@5:1:100")
     assert r["failures"] == [] and r["final_world"] == 3
