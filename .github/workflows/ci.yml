@@ -39,7 +39,6 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install the locked versions, with the small torch build
         run: |
-          uv venv
           uv export --frozen --no-hashes --no-emit-project > locked.txt
           grep -E '^(numpy|pytest)==' locked.txt > ci.txt
           uv pip install -r ci.txt
