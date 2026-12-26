@@ -37,6 +37,7 @@ class Config:
     ckpt_every: int = 50
     ckpt_write: str = "auto"
     peer_every: int = 1
+    peer_copies: int = 1
     faults: list[Fault] = field(default_factory=list)
     hang_timeout: float = 10.0
     warmup_timeout: float = 180.0
@@ -88,6 +89,7 @@ def add_config_args(p: argparse.ArgumentParser) -> None:
         "lr": None,
         "ckpt_every": "steps between disk checkpoints, 0 for none",
         "peer_every": "peer mode: steps between in-memory snapshots",
+        "peer_copies": "peer mode: ranks that hold a copy of each optimizer shard",
         "hang_timeout": "seconds a rank may keep the others waiting before it is killed",
         "warmup_timeout": "the same, for the first step after a start",
         "collective_timeout": "seconds",
@@ -111,6 +113,8 @@ def config_from(ns: argparse.Namespace, world: int) -> Config:
     cfg.faults = [parse_fault(t, cfg.steps, world, rng) for t in ns.inject]
     if cfg.ckpt_write == "auto":
         cfg.ckpt_write = "sync" if cfg.mode == "full" else "async"
+    if cfg.peer_every < 1 or cfg.peer_copies < 1:
+        raise ValueError("--peer-every and --peer-copies must be at least 1")
     if cfg.global_batch < world:
         raise ValueError("global batch is smaller than the world size")
     return cfg

@@ -1,8 +1,10 @@
 """In-memory snapshots with a copy of each optimizer shard on the next rank.
 
 Every M steps each rank copies the model and its own shard to host memory and sends its
-shard to the next rank in a ring. After a failure each shard is still held by its owner or
-by the owner's right-hand neighbour, unless both died.
+shard to the next K ranks in a ring (K = 1 unless told otherwise). After a failure each shard
+is still held by its owner or by one of the K ranks to its right, unless all of those died.
+Any K losses between two snapshots can be survived, and most larger ones that are not
+next to each other.
 
 A rank can die in the middle of the exchange, which leaves some survivors with the new
 snapshot and some without it. Each rank therefore keeps the last two, and the survivors
@@ -22,7 +24,7 @@ from .sharding import ShardedAdam, ShardLayout, flatten
 
 
 class ShardLost(RuntimeError):
-    """Some shard is on no survivor: its owner and the neighbour are both gone."""
+    """Some shard is on no survivor: its owner and all ranks with a copy are gone."""
 
 
 @dataclass
@@ -41,8 +43,8 @@ def host_buffer(size: int, device: torch.device) -> Tensor:
 
 
 class Snapshots:
-    def __init__(self, device: torch.device) -> None:
-        self.device = device
+    def __init__(self, device: torch.device, copies: int = 1) -> None:
+        self.device, self.copies = device, copies
         self.kept: list[Snapshot] = []
 
     @property
@@ -61,9 +63,9 @@ class Snapshots:
             return buf.copy_(t, non_blocking=True)
 
         shards = {comm.rank: to_host(opt.flat)}
-        if comm.world > 1:
-            left = (comm.rank - 1) % comm.world
-            right = (comm.rank + 1) % comm.world
+        # One distance after the other, so the device holds one incoming shard at a time.
+        for d in range(1, min(self.copies, comm.world - 1) + 1):
+            left, right = (comm.rank - d) % comm.world, (comm.rank + d) % comm.world
             incoming = torch.empty(opt.layout.shard_size(left), device=self.device)
             comm.exchange([(opt.flat, right)], [(incoming, left)])
             shards[left] = to_host(incoming)
@@ -81,17 +83,15 @@ class Snapshots:
         return self.newest
 
 
-def find_holders(old: list[int], new: list[int]) -> list[int]:
-    """For each rank of `old`, the rank in `new` that holds its shard."""
+def find_holders(old: list[int], new: list[int], copies: int = 1) -> list[int]:
+    """For each rank of `old`, the nearest rank in `new` that holds its shard."""
     holders = []
-    for rank, worker in enumerate(old):
-        neighbour = old[(rank + 1) % len(old)]
-        if worker in new:
-            holders.append(new.index(worker))
-        elif neighbour in new:
-            holders.append(new.index(neighbour))
-        else:
-            raise ShardLost(f"workers {worker} and {neighbour} are both gone")
+    for rank in range(len(old)):
+        held_by = [old[(rank + d) % len(old)] for d in range(min(copies, len(old) - 1) + 1)]
+        alive = [w for w in held_by if w in new]
+        if not alive:
+            raise ShardLost(f"workers {held_by} are all gone")
+        holders.append(new.index(alive[0]))
     return holders
 
 
@@ -105,11 +105,11 @@ def plan_moves(old: ShardLayout, holders: list[int], new: ShardLayout) -> list[t
     return [(holders[a], b) for a, b in zip(old.owners, new.owners, strict=True)]
 
 
-def move_shards(snap: Snapshot, opt: ShardedAdam, comm: Comm) -> int:
+def move_shards(snap: Snapshot, opt: ShardedAdam, comm: Comm, copies: int = 1) -> int:
     """Fill `opt.flat` for the new world size from the shards the survivors hold. Returns
     the number of elements this rank sent."""
     old_slots = [snap.layout.slots(r) for r in range(snap.layout.world)]
-    holders = find_holders(snap.members, comm.members)
+    holders = find_holders(snap.members, comm.members, copies)
     sends, recvs = [], []
     # Every rank walks the parameters in the same order, so the k-th send between a pair
     # of ranks always meets the k-th receive.
