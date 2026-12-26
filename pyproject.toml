@@ -7,28 +7,18 @@ license = { file = "LICENSE" }
 requires-python = ">=3.12"
 authors = [{ name = "Shubham" }]
 dependencies = [
-  "torch>=2.6",
+  "numpy>=2.0",
+  "torch>=2.7",
 ]
 
 [project.urls]
 Homepage = "https://github.com/Esoteriikos/distributed-training-failure-recovery"
-
-[project.scripts]
-dtfr = "dtfr.cli:main"
 
 [dependency-groups]
 dev = [
   "pytest>=8.3",
   "ruff>=0.8",
 ]
-
-[tool.uv.sources]
-torch = [{ index = "pytorch-cpu" }]
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
 
 [build-system]
 requires = ["hatchling"]
@@ -47,4 +37,9 @@ select = ["E", "F", "I", "UP", "B", "W"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+pythonpath = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "gpu: needs two CUDA devices",
+  "jobs: starts whole jobs with several processes",
+]

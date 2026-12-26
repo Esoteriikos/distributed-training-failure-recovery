@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv lock --check
+      - run: uvx ruff@0.17.8 check .
+      - run: uvx ruff@0.17.8 format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+        select: ["not jobs"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the locked versions, with the small torch build
+        run: |
+          uv export --frozen --no-hashes --no-emit-project > locked.txt
+          grep -E '^(numpy|pytest)==' locked.txt > ci.txt
+          uv pip install -r ci.txt
+          uv pip install "$(grep -oE '^torch==[0-9.]+' locked.txt)" \
+            --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --no-deps -e .
+      - run: uv run --no-sync pytest --durations=10 -m "${{ matrix.select }}"
