@@ -215,10 +215,8 @@ class Trainer:
                 self.log(event="interrupted", step=self.step, reason=str(e)[:300])
 
     def leave_generation(self) -> None:
-        """Let go of everything that keeps the broken group alive before waiting for the
-        others. Its connections stay open as long as the DDP wrapper or a pending operation
-        refers to it, and a survivor blocked on one of them would sit out the timeout. The
-        old model goes too: there may be no room for two."""
+        """Abort the broken group, so that no other survivor keeps waiting for this one, and
+        let go of the old model: there may be no room for two."""
         self.comm.close(broken=True)
         self.ddp = self.model = self.opt = self.ckpt = None
         gc.collect()
@@ -274,7 +272,7 @@ class Trainer:
                     self.log(event="interrupted", step=self.step, reason=str(e)[:300])
                     return PEER_FAILED
                 failure = str(e)
-            # Outside the handler: the exception's frames refer to the broken group.
+            # Outside the handler: the exception's frames refer to the old model.
             if failure is not None:
                 try:
                     self.recover(failure)

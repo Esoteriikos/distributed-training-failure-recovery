@@ -59,10 +59,14 @@ class Comm:
             if not self._open:
                 return "already closed"
             try:
-                dist.group.WORLD._get_backend(self.device).abort()
+                self.abort_backend()
             except (RuntimeError, AttributeError, ValueError) as e:
                 return f"abort failed: {e!r}"  # the survivors then sit out the timeout
             return "aborted"
+
+    def abort_backend(self) -> None:
+        """Make the pending operations of this rank return."""
+        dist.group.WORLD._get_backend(self.device).abort()
 
     def close(self, broken: bool = False) -> None:
         if broken:
