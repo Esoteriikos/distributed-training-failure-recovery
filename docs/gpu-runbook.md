@@ -27,11 +27,16 @@ uv run pytest -m gpu
 
 | needs | time | fills |
 |---|---|---|
-| 2 or more GPUs | 10 min | nothing; the other steps rely on it |
+| 2 or more GPUs, 4 for all tests | 15 min | nothing; the other steps rely on it |
 
-Runs a kill, a termination and a hang in each mode and compares the loss curves. If a `peer` test
-fails and the others pass, the abort of the broken process group is the first place to look
-(`Comm._abort` and `Comm.close` in `src/dtfr/comm.py`); run it again with `NCCL_DEBUG=INFO`.
+Runs a kill, a termination and a hang in each mode, compares the loss curves and limits the time to
+the next step. With four GPUs it also loses a second worker during the recovery.
+
+If a `peer` test fails on the time limit, or fails while the other modes pass, a survivor was not
+released from an operation with the dead worker. The abort of the broken process group is the place
+to look: `abort_backend` and `close` in `src/dtfr/comm.py`. The `called_off` lines in
+`trainer_*.jsonl` in the run directory say what the abort returned. Run it again with
+`NCCL_DEBUG=INFO`.
 
 ## 2. The quickstart
 
