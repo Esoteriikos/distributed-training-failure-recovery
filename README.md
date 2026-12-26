@@ -72,7 +72,7 @@ A SIGTERM sent to a trainer process from outside is handled like `term`.
 
 ## Results
 
-One sweep fills both tables. It runs every mode over checkpoint intervals, failure counts and
+One sweep fills the table. It runs every mode over checkpoint intervals, failure counts and
 three seeds, and adds each result to `results/sweep.json`:
 
 ```bash
@@ -104,13 +104,8 @@ A single row can be measured with the command next to it, where `RUN` stands for
 - **Overhead**: time per step in a run in which nothing fails, against the same run without any
   checkpoints (`--mode full --ckpt-every 0`).
 
-Fast recovery is paid for in every step, and a failure happens rarely. Past some number of steps
-between failures the restart from disk is the cheaper choice. `dtfr.sweep table` computes that
-number for each pair of intervals:
-
-| `peer` interval | `full` interval | `full` is cheaper above (steps between failures) |
-|---|---|---|
-| | | |
+The full numbers go to [`results/`](results/). What each choice costs and when which mode is the
+right one is in the [write-up](docs/writeup.md).
 
 ## Design
 
@@ -180,18 +175,6 @@ The tests run whole jobs with a kill, a termination or a hang in each mode. They
 loss curve matches an undisturbed run and that exactly steps × global batch samples went into the
 final model.
 
-## Limits
+## Licence
 
-- A lost worker is not replaced in `elastic` and `peer` mode. The job continues with fewer.
-- The supervisor of rank 0 and the `torchrun` agent that hosts the store have to survive. Losing
-  the trainer of rank 0 is fine, losing its machine ends the job.
-- `peer` keeps two snapshots in host memory. Each has the model, the rank's own shard and its
-  neighbour's.
-- Two neighbours that die between the same two snapshots send the job back to the last disk
-  checkpoint.
-- A rank that hangs inside the backward pass of its last micro-batch cannot be told apart from
-  the ranks waiting for it, and is not detected.
-- Only the optimizer state is sharded. The model has to fit on one GPU.
-- With several machines, `--run-dir` has to be on a shared file system.
-- Loss curves of runs with different numbers of workers agree up to floating-point summation
-  order, not bit for bit.
+MIT, see [LICENSE](LICENSE). The Shakespeare texts used for training are in the public domain.
