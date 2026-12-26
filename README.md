@@ -17,7 +17,8 @@ ranks. Faults are injected at a chosen step, and the run recovers in one of thre
 ## Quickstart
 
 Linux with CUDA GPUs, Python 3.12 or later, and [uv](https://docs.astral.sh/uv/). The commands use
-four GPUs; set `--nproc-per-node` to the number you have, at least two.
+four GPUs; set `--nproc-per-node` to the number you have, at least two. The model has to fit on one
+GPU, and with several machines `--run-dir` has to be on a file system that all of them share.
 
 ```bash
 git clone https://github.com/Esoteriikos/distributed-training-failure-recovery
@@ -99,42 +100,12 @@ terminations or hangs, 115 in total, some of them in the middle of a recovery. E
 matched to within 2e-07, with the same number of samples. Same machines; the command is in
 [`results/soak.json`](results/soak.json).
 
-### On GPUs
-
-One sweep fills the table. It runs every mode over checkpoint intervals, failure counts and
-three seeds, and adds each result to `results/sweep_gpu.json`:
-
-```bash
-uv run python -m dtfr.sweep run --nproc 4 --out results/sweep_gpu.json
-uv run python -m dtfr.sweep table results/sweep_gpu.json
-```
-
-Hardware: ... · torch: ... · commit: ...
-
-A single row can be measured with the command next to it, where `RUN` stands for
-`uv run torchrun --standalone --nproc-per-node=4 --max-restarts=3 -m dtfr.launch`.
-
-| mode | interval | steps lost | recovery s | time lost s | overhead % | command |
-|---|---|---|---|---|---|---|
-| `full` (baseline) | 10 | | | | | `RUN --mode full --ckpt-every 10 --inject kill@* --run-dir runs/f10` |
-| `full` (baseline) | 50 | | | | | `RUN --mode full --ckpt-every 50 --inject kill@* --run-dir runs/f50` |
-| `full` (baseline) | 200 | | | | | `RUN --mode full --ckpt-every 200 --inject kill@* --run-dir runs/f200` |
-| `elastic` | 10 | | | | | `RUN --mode elastic --ckpt-every 10 --inject kill@* --run-dir runs/e10` |
-| `elastic` | 50 | | | | | `RUN --mode elastic --ckpt-every 50 --inject kill@* --run-dir runs/e50` |
-| `elastic` | 200 | | | | | `RUN --mode elastic --ckpt-every 200 --inject kill@* --run-dir runs/e200` |
-| `peer` | 1 | | | | | `RUN --mode peer --peer-every 1 --inject kill@* --run-dir runs/p1` |
-| `peer` | 5 | | | | | `RUN --mode peer --peer-every 5 --inject kill@* --run-dir runs/p5` |
-| `peer` | 20 | | | | | `RUN --mode peer --peer-every 20 --inject kill@* --run-dir runs/p20` |
-
 - **Steps lost**: steps that were complete before the failure and had to be done again.
-- **Recovery**: from the failure to the end of the first step after it.
 - **Time lost**: from the failure to the end of the step that was running when it happened,
   minus the normal time of one step.
-- **Overhead**: time per step in a run in which nothing fails, against the same run without any
-  checkpoints (`--mode full --ckpt-every 0`).
 
-The full numbers go to [`results/`](results/). What each choice costs and when which mode is the
-right one is in the [write-up](docs/writeup.md).
+All measured rows, with the time that each mode takes per step, are in [`results/`](results/) and the
+[write-up](docs/writeup.md).
 
 ## Design
 
@@ -225,8 +196,9 @@ uv run python -m dtfr.soak --nproc 4 --jobs 20 --out results/soak_gpu.json
 ## More
 
 - [Write-up](docs/writeup.md): the design in detail, with the measurements behind each choice.
-- [GPU runbook](docs/gpu-runbook.md): every measurement as a command, with hardware and run time.
-- [For PyTorch](docs/upstream.md): a finding from this work that belongs upstream.
+- [GPU runbook](docs/gpu-runbook.md): the commands for a machine with CUDA GPUs, with
+  hardware, run time and output files.
+- [For PyTorch](docs/upstream.md): two findings from this work.
 
 ## Licence
 
