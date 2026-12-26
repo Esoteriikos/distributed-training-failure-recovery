@@ -161,7 +161,13 @@ class Trainer:
         )
         if self.cfg.mode == "peer":
             self.snaps.take(self.step, self.model, self.opt, comm)
-        self.log(event="generation", step=self.step, rank=comm.rank, members=self.members)
+        self.log(
+            event="generation",
+            step=self.step,
+            rank=comm.rank,
+            members=self.members,
+            backend=self.backend,
+        )
 
     def load_from_disk(self) -> None:
         """Rank 0 picks the checkpoint, so all ranks load the same one."""

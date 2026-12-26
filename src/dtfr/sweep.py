@@ -70,6 +70,12 @@ def head_commit() -> str:
     return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
 
 
+def machine(result: dict) -> dict:
+    """Where a result was measured, for the head of a results file."""
+    return {"host": platform.platform(), "torch": result["torch"], "devices": result["devices"],
+            "backend": result["backend"]}  # fmt: skip
+
+
 def run(ns: argparse.Namespace) -> int:
     if max(ns.failures) >= ns.nproc:
         raise SystemExit("each failure takes one worker away; --failures must stay below --nproc")
@@ -96,8 +102,8 @@ def run(ns: argparse.Namespace) -> int:
             continue
         r = json.loads((run_dir / "result.json").read_text())
         rows.append({"point": asdict(p), **{k: v for k, v in r.items() if k != "curve"}})
-        out = {"commit": commit, "host": platform.platform(), "nproc": ns.nproc,
-               "command": sys.argv[1:], "rows": rows}  # fmt: skip
+        out = {"commit": commit, **machine(r), "nproc": ns.nproc,
+               "command": " ".join(sys.orig_argv[1:]), "rows": rows}  # fmt: skip
         ns.out.write_text(json.dumps(out, indent=1))
     return 1 if bad else 0
 
@@ -108,14 +114,16 @@ def summarize(rows: list[dict]) -> list[dict]:
     for r in rows:
         p = r["point"]
         groups.setdefault((p["mode"], p["every"], p["failures"]), []).append(r)
-    reference = [r["step_s"] for r in groups.get(("none", 0, 0), [])]
-    base = fmean(reference) if reference else None
-    # What the machinery costs is read from the runs in which nothing failed.
-    overhead = {
-        (mode, every): fmean(r["step_s"] for r in rs) - base
-        for (mode, every, failures), rs in groups.items()
-        if failures == 0 and base is not None
-    }
+    base = {r["point"]["seed"]: r["step_s"] for r in groups.get(("none", 0, 0), [])}
+    # What the machinery costs is read from the runs in which nothing failed. Each is held
+    # against the reference with its own seed: those two ran on the same machine.
+    overhead, percent = {}, {}
+    for (mode, every, failures), rs in groups.items():
+        pairs = [(r["step_s"], base.get(r["point"]["seed"])) for r in rs]
+        pairs = [(a, b) for a, b in pairs if b is not None]
+        if failures == 0 and pairs:
+            overhead[mode, every] = fmean(a - b for a, b in pairs)
+            percent[mode, every] = 100 * fmean((a - b) / b for a, b in pairs)
     lines = []
     for (mode, every, failures), rs in groups.items():
         if mode == "none":
@@ -126,12 +134,11 @@ def summarize(rows: list[dict]) -> list[dict]:
             values = [f[key] for f in fs if f[key] is not None]
             return fmean(values) if values else None
 
-        extra = overhead.get((mode, every))
         lines.append({
             "mode": mode, "every": every, "failures": failures, "runs": len(rs),
             "steps_lost": mean("steps_lost"), "recovery_s": mean("recovery_s"),
-            "time_lost_s": mean("time_lost_s"), "overhead_s": extra,
-            "overhead_pct": 100 * extra / base if extra is not None else None,
+            "time_lost_s": mean("time_lost_s"), "overhead_s": overhead.get((mode, every)),
+            "overhead_pct": percent.get((mode, every)),
             "wall_s": fmean(r["wall_s"] for r in rs),
         })  # fmt: skip
     return lines
