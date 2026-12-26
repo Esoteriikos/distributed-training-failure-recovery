@@ -25,8 +25,13 @@ import torch.distributed as dist
 world = dist.distributed_c10d._world
 store = dist.FileStore("/tmp/repro_store", -1)
 try:  # the second rank never comes
-    dist.init_process_group("gloo", store=dist.PrefixStore("a", store), rank=0, world_size=2,
-                            timeout=timedelta(seconds=2))
+    dist.init_process_group(
+        "gloo",
+        store=dist.PrefixStore("a", store),
+        rank=0,
+        world_size=2,
+        timeout=timedelta(seconds=2),
+    )
 except RuntimeError as e:
     print("failed:", e)
 print("group_count", world.group_count)  # 1
@@ -79,8 +84,13 @@ import torch
 import torch.distributed as dist
 
 rank = int(sys.argv[1])
-dist.init_process_group("gloo", store=dist.FileStore("/tmp/repro_gloo", -1), rank=rank,
-                        world_size=4, timeout=timedelta(seconds=7))
+dist.init_process_group(
+    "gloo",
+    store=dist.FileStore("/tmp/repro_gloo", -1),
+    rank=rank,
+    world_size=4,
+    timeout=timedelta(seconds=7),
+)
 dist.all_reduce(torch.ones(100))
 if rank == 1:
     time.sleep(0.5)
