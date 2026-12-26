@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 from statistics import fmean, median
@@ -68,6 +69,11 @@ def analyze(logs: list[dict], events: list[dict]) -> dict:
             "time_lost_s": at(new, regained[0]) - cause["t"] - typical if regained else None,
         })  # fmt: skip
 
+    # Step to step on the clock, within a generation and without its first step. This also
+    # catches work that a checkpoint or a snapshot pushes into the next step.
+    gaps = [
+        at(g, s) - at(g, s - 1) for g, s in done if (g, s - 1) in done and s - 1 > opened.get(g, 0)
+    ]
     times = [r["t"] for r in logs]
     writes = [v for v in ckpt.values() if v > 1e-4]
     return {
@@ -78,6 +84,7 @@ def analyze(logs: list[dict], events: list[dict]) -> dict:
         "steps_run": len(done),
         "steps_lost": len(done) - len(curve),
         "wall_s": times[-1] - times[0] if times else None,
+        "step_s": fmean(gaps) if gaps else None,
         "train_step_s": fmean(train.values()) if train else None,
         "ckpt_per_step_s": fmean(ckpt.values()) if ckpt else None,
         "ckpt_per_write_s": fmean(writes) if writes else None,
@@ -136,3 +143,18 @@ def compare(a: dict, b: dict) -> dict:
         "same_samples": a["samples"] == b["samples"],
         "max_loss_diff": max((abs(la[s] - lb[s]) for s in common), default=None),
     }
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(
+        prog="python -m dtfr.metrics", description="Compare the loss curves of two runs."
+    )
+    p.add_argument("a", type=Path, help="result.json")
+    p.add_argument("b", type=Path, help="result.json")
+    ns = p.parse_args()
+    print(json.dumps(compare(*(json.loads(f.read_text()) for f in (ns.a, ns.b))), indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
