@@ -8,6 +8,7 @@ from dtfr.metrics import compare
 pytestmark = pytest.mark.jobs
 
 STEPS, BATCH = 14, 12
+PATIENCE = 40  # seconds; a recovery that sits out the collective timeout takes 60
 COMMON = [f"--steps={STEPS}", "--ckpt-every=4", "--hang-timeout=4", "--warmup-timeout=60"]
 
 
@@ -32,6 +33,7 @@ def check(r, undisturbed, kind, world):
     assert diff["max_loss_diff"] < TOLERANCE
     assert r["final_world"] == world
     assert [f["kind"] for f in r["failures"]] == [kind]
+    assert r["failures"][0]["recovery_s"] < PATIENCE
     return r["failures"][0]
 
 
@@ -52,6 +54,15 @@ def test_recovered_run_matches(job, undisturbed, mode, kind):
 def test_losing_rank_zero(job, undisturbed, mode):
     r = job(3, f"--mode={mode}", *COMMON, "--inject=kill@7:0")
     check(r, undisturbed, "kill", world=3 if mode == "full" else 2)
+
+
+@pytest.mark.parametrize("worker", range(4))
+def test_four_workers_any_can_be_lost(job, undisturbed_four, worker):
+    """With four, some survivors talk only to survivors when a worker dies. They have to find
+    out from the others that the group is broken."""
+    r = job(4, "--mode=peer", *COMMON, f"--inject=kill@7:{worker}")
+    f = check(r, undisturbed_four, "kill", world=3)
+    assert f["steps_lost"] == 0 and f["recovery_s"] < 10
 
 
 def test_peer_two_failures_in_a_row(job, undisturbed):
@@ -94,6 +105,7 @@ def test_failure_during_the_recovery(job, undisturbed_four, mode, kind):
     (f,) = r["failures"]
     assert f["faults"] == 2
     assert f["resumed_from"] == (6 if mode == "peer" else 4)
+    assert f["recovery_s"] < PATIENCE
 
 
 def test_neighbour_lost_during_the_recovery(job, undisturbed_four):
@@ -101,4 +113,5 @@ def test_neighbour_lost_during_the_recovery(job, undisturbed_four):
     r = job(4, "--mode=peer", *COMMON, "--inject=kill@7:1", "--inject=kill@r1:2")
     assert r["final_world"] == 2 and r["samples"] == STEPS * BATCH
     assert r["failures"][0]["resumed_from"] == 4  # the last disk checkpoint
+    assert r["failures"][0]["recovery_s"] < PATIENCE
     assert compare(r, undisturbed_four)["max_loss_diff"] < TOLERANCE

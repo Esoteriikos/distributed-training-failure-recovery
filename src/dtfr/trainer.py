@@ -133,9 +133,7 @@ class Trainer:
                          self.cfg.collective_timeout)  # fmt: skip
         self.beat = (gen, 0, "w")
         # A fresh module each time: the hooks of the previous DDP wrapper sit on the old
-        # parameters. Let go of those first, there may be no room for two models.
-        self.ddp = self.model = self.opt = None
-        gc.collect()
+        # parameters.
         self.model = build_model(self.model_cfg, self.cfg.seed, self.device)
 
     def gather(self) -> None:
@@ -204,7 +202,7 @@ class Trainer:
         self.log(event="interrupted", step=self.step, reason=reason[:300])
         self.beat = (self.gen, self.step, "i")
         while True:
-            self.comm.close(broken=True)
+            self.leave_generation()
             gen, plan = self.next_plan()
             if plan["action"] != "reform" or self.worker not in plan["members"]:
                 time.sleep(3600)  # the supervisor is about to end this process
@@ -215,6 +213,15 @@ class Trainer:
                 raise
             except RuntimeError as e:
                 self.log(event="interrupted", step=self.step, reason=str(e)[:300])
+
+    def leave_generation(self) -> None:
+        """Let go of everything that keeps the broken group alive before waiting for the
+        others. Its connections stay open as long as the DDP wrapper or a pending operation
+        refers to it, and a survivor blocked on one of them would sit out the timeout. The
+        old model goes too: there may be no room for two."""
+        self.comm.close(broken=True)
+        self.ddp = self.model = self.opt = self.ckpt = None
+        gc.collect()
 
     def next_plan(self) -> tuple[int, dict]:
         """The newest plan after the current generation."""
@@ -255,6 +262,7 @@ class Trainer:
             traceback.print_exc()
             return PEER_FAILED
         while self.step < cfg.steps:
+            failure = None
             try:
                 code = self.train_step(self.step + 1)
                 if code is not None:
@@ -265,8 +273,11 @@ class Trainer:
                 if cfg.mode != "peer":
                     self.log(event="interrupted", step=self.step, reason=str(e)[:300])
                     return PEER_FAILED
+                failure = str(e)
+            # Outside the handler: the exception's frames refer to the broken group.
+            if failure is not None:
                 try:
-                    self.recover(str(e))
+                    self.recover(failure)
                 except ShardLost as lost:
                     self.log(event="shard_lost", step=self.step, reason=str(lost))
                     return SHARD_LOST
