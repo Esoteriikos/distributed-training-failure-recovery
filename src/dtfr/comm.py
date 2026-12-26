@@ -69,7 +69,11 @@ class Comm:
         with self._lock:
             self._open = False
         if dist.is_initialized():
-            dist.destroy_process_group()
+            if broken and self.device.type == "cuda":
+                # The regular teardown first waits for operations that will never finish.
+                dist.distributed_c10d._abort_process_group()
+            else:
+                dist.destroy_process_group()
         # An init that failed half way leaves the group counter raised, and the counter is
         # part of the store key the next group meets under.
         dist.distributed_c10d._world.group_count = 0

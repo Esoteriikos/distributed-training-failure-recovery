@@ -12,6 +12,7 @@ s waiting for or talking to the other ranks.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import os
@@ -128,7 +129,9 @@ class Trainer:
         self.comm = Comm(self.store, gen, members, self.worker, self.device, self.backend,
                          self.cfg.collective_timeout)  # fmt: skip
         # A fresh module each time: the hooks of the previous DDP wrapper sit on the old
-        # parameters and go away with them.
+        # parameters. Let go of those first, there may be no room for two models.
+        self.ddp = self.model = self.opt = None
+        gc.collect()
         self.model = build_model(self.model_cfg, self.cfg.seed, self.device)
         self.opt = ShardedAdam(self.model, self.comm.rank, self.comm.world, self.cfg.lr)
 
