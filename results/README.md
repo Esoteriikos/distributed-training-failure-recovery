@@ -12,6 +12,3 @@ CPUs. The jobs use the gloo backend through the test trainer. The files name the
 version and the commands. `state_movement.json` is counted from the layout code and does not depend
 on the machine. The training text is `src/dtfr/sonnets.txt`, except for `dropped_moments.json`,
 which uses tiny Shakespeare.
-
-The files that the [GPU runbook](../docs/gpu-runbook.md) produces are named `sweep_gpu.json`,
-`sweep_async.json` and `soak_gpu.json`.

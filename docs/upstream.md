@@ -51,9 +51,6 @@ the same name as one without.
 to 0 after every generation, and the members of a generation meet in the store before they create
 the group, so that a creation rarely fails in the first place.
 
-**Before sending:** search the PyTorch issues for `group_count`, and run the script on the current
-nightly.
-
 ## 2. PyTorch: `abort()` on a gloo group returns but does not end the wait
 
 **Where:** the gloo backend, `ProcessGroupGloo.abort`. Seen in torch 2.16.0 on Linux.
@@ -130,6 +127,3 @@ if it had worked.
 
 **What this repository does meanwhile.** Only the tests use gloo. `tests/cpu_trainer.py` shuts the
 group's sockets down when the group is aborted.
-
-**Before sending:** search the PyTorch and gloo issues for `ProcessGroupGloo abort`, and run the
-script on the current nightly.
