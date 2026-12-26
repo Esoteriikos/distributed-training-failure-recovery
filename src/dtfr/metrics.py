@@ -50,7 +50,8 @@ def analyze(logs: list[dict], events: list[dict]) -> dict:
     failures = []
     gens = sorted(opened)
     for old, new in zip(gens, gens[1:], strict=False):
-        faults = [r for r in logs if r.get("event") == "fault" and r["gen"] == old]
+        # A generation that never got to train is part of the recovery it interrupted.
+        faults = [r for r in logs if r.get("event") == "fault" and old <= r["gen"] < new]
         since = faults[0]["t"] if faults else opened_at[old]
         exits = [e for e in events if e["event"] == "exit" and since <= e["t"] <= opened_at[new]]
         if not faults and not exits:
@@ -64,6 +65,7 @@ def analyze(logs: list[dict], events: list[dict]) -> dict:
             "gen": old, "kind": cause.get("kind", "crash"), "worker": cause["worker"],
             "steps_completed": reached, "resumed_from": resumed,
             "steps_lost": reached - resumed,
+            "faults": len(faults),
             "detect_s": exits[0]["t"] - cause["t"] if exits else None,
             "recovery_s": at(new, steps_new[0]) - cause["t"] if steps_new else None,
             "time_lost_s": at(new, regained[0]) - cause["t"] - typical if regained else None,

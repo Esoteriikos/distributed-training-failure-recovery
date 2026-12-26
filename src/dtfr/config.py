@@ -18,6 +18,7 @@ class Fault:
     step: int
     worker: int
     ms: int = 200  # slow only: added to every step from `step` on
+    recovery: int = 0  # if set: during the n-th recovery instead of in a step
 
 
 @dataclass
@@ -60,11 +61,19 @@ class Config:
 
 
 def parse_fault(text: str, steps: int, world: int, rng: random.Random) -> Fault:
-    """kind@step[:worker[:ms]]; `*` picks the step or the worker at random."""
+    """kind@step[:worker[:ms]]; `*` picks the step or the worker at random, and rN in place
+    of the step means the N-th recovery."""
     kind, _, rest = text.partition("@")
     parts = rest.split(":")
     if kind not in KINDS or not parts[0] or len(parts) > 3:
         raise ValueError(f"bad fault {text!r}: want kind@step[:worker[:ms]], kind in {KINDS}")
+    if parts[0].startswith("r"):
+        if kind == "slow":
+            raise ValueError("a slow worker is slow in steps, not in a recovery")
+        nth = int(parts[0][1:])
+        if nth < 1 or len(parts) != 2 or not 0 <= int(parts[1]) < world:
+            raise ValueError(f"bad fault {text!r}: want {kind}@rN:WORKER with N from 1")
+        return Fault(kind, 0, int(parts[1]), recovery=nth)
     step = rng.randint(2, max(2, steps - 1)) if parts[0] == "*" else int(parts[0])
     worker = parts[1] if len(parts) > 1 else "*"
     worker = rng.randrange(world) if worker == "*" else int(worker)
@@ -103,7 +112,8 @@ def add_config_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--ckpt-write", choices=("auto", "sync", "async"), default="auto",
                    help="auto: sync for full, async otherwise")  # fmt: skip
     p.add_argument("--inject", action="append", default=[], metavar="KIND@STEP[:WORKER[:MS]]",
-                   help="kill, term, hang or slow; * for a random step or worker")  # fmt: skip
+                   help="kill, term, hang or slow; * for a random step or worker, rN for "
+                   "the N-th recovery")  # fmt: skip
 
 
 def config_from(ns: argparse.Namespace, world: int) -> Config:

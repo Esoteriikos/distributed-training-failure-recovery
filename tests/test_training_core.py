@@ -75,6 +75,16 @@ def test_fault_syntax():
     assert parse_fault("slow@3:0:50", 20, 4, rng) == Fault("slow", 3, 0, 50)
     f = parse_fault("hang@*", 20, 4, rng)
     assert 2 <= f.step < 20 and 0 <= f.worker < 4
-    for bad in ("kill", "burn@3", "kill@30", "kill@3:9", "kill@3:1:2:3"):
+    assert parse_fault("hang@r2:3", 20, 4, rng) == Fault("hang", 0, 3, recovery=2)
+    for bad in (
+        "kill@r0:1",
+        "kill@r1",
+        "slow@r1:1",
+        "kill",
+        "burn@3",
+        "kill@30",
+        "kill@3:9",
+        "kill@3:1:2:3",
+    ):
         with pytest.raises(ValueError):
             parse_fault(bad, 20, 4, rng)

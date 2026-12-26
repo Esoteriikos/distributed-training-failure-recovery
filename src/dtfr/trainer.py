@@ -5,8 +5,8 @@ The supervisor and the trainer talk through the job's TCPStore:
   beat/<worker> "gen:step:phase", so the coordinator can tell a hung rank from the ranks
                 that wait for it
 
-Phases: i set-up, w first forward/backward after a start, c forward/backward,
-s waiting for or talking to the other ranks.
+Phases: c forward/backward, w work that may take longer (starting, restoring state, the first
+step), s waiting for or talking to the other ranks, i idle until the next plan.
 """
 
 from __future__ import annotations
@@ -45,6 +45,8 @@ LEFT = 20  # asked to leave, state handed over
 SHARD_LOST = 30  # peer memory cannot restore the state, disk has to
 
 POLL = 0.05
+# Generations count up across torchrun restarts, so checkpoints and logs stay ordered.
+GENS_PER_RESTART = 1000
 
 
 def connect(host: str, port: int, prefix: str, master: bool = False) -> PrefixStore:
@@ -87,7 +89,7 @@ class Trainer:
         self.store = connect(start.host, start.port, start.prefix)
         self.comm: Comm | None = None
         self.step = 0
-        self.beat = (self.gen, 0, "i")
+        self.beat = (self.gen, 0, "w")
         self.leave = False
         self.finished = False
         self.warm = False
@@ -125,20 +127,34 @@ class Trainer:
 
     def open_generation(self, gen: int, members: list[int]) -> None:
         self.gen, self.members, self.warm = gen, members, False
-        self.beat = (gen, self.step, "i")
+        self.beat = (gen, 0, "s")
+        self.gather()
         self.comm = Comm(self.store, gen, members, self.worker, self.device, self.backend,
                          self.cfg.collective_timeout)  # fmt: skip
+        self.beat = (gen, 0, "w")
         # A fresh module each time: the hooks of the previous DDP wrapper sit on the old
         # parameters. Let go of those first, there may be no room for two models.
         self.ddp = self.model = self.opt = None
         gc.collect()
         self.model = build_model(self.model_cfg, self.cfg.seed, self.device)
 
+    def gather(self) -> None:
+        """Wait until every member of the generation is here. Setting up a process group
+        blocks until its timeout if a member died since the plan was made; this wait ends
+        as soon as there is a newer plan."""
+        key = f"gather/{self.gen}"
+        self.store.add(key, 1)
+        while self.store.add(key, 0) < len(self.members):
+            if self.store.check([f"plan/{self.gen + 1}"]):
+                raise PeerLost(f"generation {self.gen} was called off")
+            time.sleep(0.005)
+
     def make_optimizer(self, layout: ShardLayout | None = None) -> None:
         comm = self.comm
         self.opt = ShardedAdam(self.model, comm.rank, comm.world, self.cfg.lr, layout)
 
     def start_training(self) -> None:
+        self.beat = (self.gen, 0, "s")
         ids = [self.device] if self.device.type == "cuda" else None
         self.ddp = DistributedDataParallel(self.model, device_ids=ids)
         comm = self.comm
@@ -163,15 +179,20 @@ class Trainer:
         checkpoint.load(ckpt, self.model, self.opt)
         self.step = ckpt.step
         self.log(event="loaded", step=ckpt.step, written_by=ckpt.world)
+        self.trip_in_recovery()
 
     def reform(self, gen: int, members: list[int]) -> None:
         """Go on with the survivors from the newest snapshot they all hold."""
         self.open_generation(gen, members)
+        self.beat = (gen, 0, "s")
         seq = self.comm.agree_min(self.snaps.newest.seq)
+        self.beat = (gen, 0, "w")
         snap = self.snaps.roll_back(seq)
         unflatten_into(snap.model, list(self.model.parameters()))
         self.make_optimizer(new_layout(snap, members))
         self.opt.updates = snap.updates
+        self.trip_in_recovery()
+        self.beat = (gen, 0, "s")
         sent = move_shards(snap, self.opt, self.comm, self.cfg.peer_copies)
         self.log(event="moved", sent_bytes=4 * sent, shard_bytes=4 * self.opt.flat.numel())
         self.step = snap.step
@@ -278,7 +299,7 @@ class Trainer:
             with self.ddp.no_sync():
                 stats[0] += self.forward_backward(part, scale)
         for f in faults:
-            if f.step == step:
+            if f.step == step and not f.recovery:
                 self.trip(f)
         stats[0] += self.forward_backward(parts[-1], scale, syncs=step)
         self.opt.step()
@@ -347,15 +368,22 @@ class Trainer:
         (loss * scale).backward()
         return loss.detach()
 
+    def trip_in_recovery(self) -> None:
+        """The state is restored in part and the other ranks are waiting for the rest."""
+        nth = self.gen // GENS_PER_RESTART + self.gen % GENS_PER_RESTART
+        for f in self.cfg.faults:
+            if f.worker == self.worker and f.recovery == nth:
+                self.trip(f)
+
     def trip(self, f: Fault) -> None:
-        """Injected faults fire once, in the middle of a step."""
+        """Injected faults fire once."""
         if f.kind == "slow":
             return
-        fired = self.run_dir / f"fired_{f.kind}_{f.step}_{f.worker}"
+        fired = self.run_dir / f"fired_{f.kind}_{f.step}_{f.recovery}_{f.worker}"
         if fired.exists():
             return  # the step is being redone after the recovery
         fired.touch()
-        self.log(event="fault", kind=f.kind, step=f.step)
+        self.log(event="fault", kind=f.kind, step=f.step, recovery=f.recovery)
         if f.kind == "kill":
             os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM))
         elif f.kind == "term":
