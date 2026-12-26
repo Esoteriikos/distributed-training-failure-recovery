@@ -20,6 +20,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from statistics import fmean
 
+LAUNCH = ["-m", "dtfr.launch"]
+
 
 @dataclass(frozen=True)
 class Point:
@@ -63,13 +65,16 @@ def arguments(p: Point, steps: int, peer_disk_every: int) -> list[str]:
     return args
 
 
+def head_commit() -> str:
+    cmd = ["git", "rev-parse", "--short", "HEAD"]
+    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+
+
 def run(ns: argparse.Namespace) -> int:
     if max(ns.failures) >= ns.nproc:
         raise SystemExit("each failure takes one worker away; --failures must stay below --nproc")
     points = grid(ns.intervals, ns.peer_intervals, ns.failures, ns.seeds)
-    commit = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True
-    ).stdout.strip()
+    commit = head_commit()
     ns.out.parent.mkdir(parents=True, exist_ok=True)
     rows = json.loads(ns.out.read_text())["rows"] if ns.out.exists() else []
     have = {Point(**r["point"]) for r in rows}
@@ -82,7 +87,7 @@ def run(ns: argparse.Namespace) -> int:
         cmd = [
             sys.executable, "-m", "torch.distributed.run", "--standalone",
             f"--nproc-per-node={ns.nproc}", f"--max-restarts={p.failures + 1}",
-            "-m", "dtfr.launch", f"--run-dir={run_dir}", "--overwrite",
+            *LAUNCH, f"--run-dir={run_dir}", "--overwrite",
             *arguments(p, ns.steps, ns.peer_disk_every), *ns.extra,
         ]  # fmt: skip
         if subprocess.run(cmd).returncode != 0:

@@ -16,7 +16,7 @@ from torch.distributed import TCPStore
 # Largest accepted difference between the loss curves of a recovered and an undisturbed job.
 # Ranks sum the same numbers in another order when their count changes, and the difference
 # grows through the optimizer. test_tolerance.py checks that a wrong recovery exceeds it.
-TOLERANCE = 2e-3
+TOLERANCE = 1e-4
 
 LAUNCH = str(Path(__file__).with_name("cpu_launch.py"))
 TINY = ["--data=sonnets", "--context=16", "--d-model=16", "--n-heads=2", "--n-layers=1",
