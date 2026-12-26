@@ -59,6 +59,9 @@ uv run python -m dtfr.metrics runs/peer/result.json runs/full/result.json
   `--hang-timeout` seconds.
 - `slow`: the worker takes `MS` milliseconds longer in every step from then on. It stays.
 
+`KIND@rN:WORKER` injects the fault into the N-th recovery, while the state is being restored:
+`--inject kill@200:1 --inject kill@r1:3` loses worker 1, and worker 3 during the recovery from that.
+
 A SIGTERM sent to a trainer process from outside is handled like `term`.
 
 ### Options that matter most
@@ -67,6 +70,8 @@ A SIGTERM sent to a trainer process from outside is handled like `term`.
 - `--ckpt-write sync|async`: whether the training loop waits for the disk. The default is
   `sync` for `full` and `async` for the other modes.
 - `--peer-every M`: steps between in-memory snapshots in `peer` mode.
+- `--peer-copies K`: how many other ranks hold a copy of each optimizer shard. Any K workers can
+  be lost at the same moment without going back to disk.
 - `--global-batch`, `--micro-batch`: the global batch stays the same when workers are lost.
   Each remaining worker accumulates over more micro-batches.
 
@@ -123,12 +128,20 @@ through the job's store: who is in the next generation, and whether trainers are
 re-form their process group.
 
 **Snapshots on a ring.** In `peer` mode each rank copies the model and its shard to host memory
-every M steps and sends its shard to the next rank. After a failure every shard still exists on
-its owner or on the owner's neighbour. The survivors form a new process group, go back to the
-snapshot, move the shards to their new owners and continue. A worker can die during the exchange,
-which leaves some survivors with the new snapshot and others without. Each rank therefore keeps
-two, and the survivors agree on the newest one they all have. If two neighbours die together, a
-shard is lost, and the survivors are restarted from disk.
+every M steps and sends its shard to the next K ranks. After a failure every shard still exists on
+its owner or on one of those. The survivors form a new process group, go back to the snapshot, move
+the shards to their new owners and continue. A worker can die during the exchange, which leaves
+some survivors with the new snapshot and others without. Each rank therefore keeps two, and the
+survivors agree on the newest one they all have. If all holders of a shard die together, the
+survivors are restarted from disk.
+
+**Shards stay where they are.** Survivors keep the shards they own, and only the lost share is
+spread over them, largest parameter first, each to the least loaded rank. @@README_MOVES@@
+
+**A recovery can fail too.** Every change of membership is a numbered plan. A worker that is lost
+during a recovery leads to the next plan, and the survivors drop what they are doing and follow it.
+A snapshot is replaced only once the next one is confirmed by all ranks, so the state to go back to
+is still there.
 
 **The same batch at any size.** The global batch of a step is a slice of a seeded permutation,
 and rank r of W takes every W-th sample from position r. The loss is scaled so that DDP's average
@@ -148,10 +161,12 @@ group is aborted when the new plan arrives, and results released by the abort ar
 
 ### Rejected
 
+- **A fresh shard layout for the new number of workers.** It is as balanced as the first one, and
+  moves almost every shard.
 - **A full copy of the optimizer state on every rank.** It survives any number of failures, and
   costs W times the memory and traffic.
-- **Dropping the lost moments and going on.** It needs no snapshots, but the run is then no longer
-  comparable with an undisturbed one, and the loss jumps.
+- **Dropping the lost moments and going on.** It needs no snapshots, but the run is then a different
+  one: it can no longer be compared with an undisturbed run step by step.
 - **Incremental optimizer checkpoints.** Adam changes every element of both moments in every step,
   so the difference to the previous checkpoint is as large as the state.
 
@@ -171,9 +186,21 @@ uv run pytest                 # everything the machine supports
 uv run pytest -m gpu          # all recovery modes over NCCL, two or more GPUs
 ```
 
-The tests run whole jobs with a kill, a termination or a hang in each mode. They assert that the
-loss curve matches an undisturbed run and that exactly steps × global batch samples went into the
-final model.
+The tests run whole jobs with a kill, a termination or a hang in each mode, with failures one after
+the other, at the same moment and during a recovery. They assert that the loss curve matches an
+undisturbed run and that exactly steps × global batch samples went into the final model.
+
+`dtfr.soak` does the same with random faults, for as many jobs as asked for:
+
+```bash
+uv run python -m dtfr.soak --nproc 4 --jobs 20 --out results/soak_gpu.json
+```
+
+## More
+
+- [Write-up](docs/writeup.md): the design in detail, with the measurements behind each choice.
+- [GPU runbook](docs/gpu-runbook.md): every measurement as a command, with hardware and run time.
+- [For PyTorch](docs/upstream.md): a finding from this work that belongs upstream.
 
 ## Licence
 
