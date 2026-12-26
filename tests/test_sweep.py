@@ -49,3 +49,10 @@ def test_summary_and_break_even(tmp_path, capsys):
     f.write_text(json.dumps({"rows": rows}))
     assert sweep.main(["table", str(f)]) == 0
     assert "| 1 | 50 | 1 | 600 steps between failures |" in capsys.readouterr().out
+
+
+def test_results_of_different_setups_do_not_mix(tmp_path):
+    out = tmp_path / "sweep.json"
+    out.write_text(json.dumps({"nproc": 4, "rows": []}))
+    with pytest.raises(SystemExit, match="4 workers"):
+        sweep.main(["run", "--nproc", "2", "--out", str(out), "--failures", "0", "1"])

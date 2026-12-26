@@ -1,7 +1,7 @@
 """Measure every recovery mode over checkpoint intervals and failure counts.
 
-    python -m dtfr.sweep run --nproc 4 --out results/sweep.json
-    python -m dtfr.sweep table results/sweep.json
+    python -m dtfr.sweep run --nproc 4 --out results/sweep_gpu.json
+    python -m dtfr.sweep table results/sweep_gpu.json
 
 `run` starts one torchrun job per grid point, one after the other, and adds each result to
 the output file as it comes in. Points that are already in the file are skipped, so an
@@ -82,7 +82,14 @@ def run(ns: argparse.Namespace) -> int:
     points = grid(ns.intervals, ns.peer_intervals, ns.failures, ns.seeds)
     commit = head_commit()
     ns.out.parent.mkdir(parents=True, exist_ok=True)
-    rows = json.loads(ns.out.read_text())["rows"] if ns.out.exists() else []
+    rows = []
+    if ns.out.exists():
+        before = json.loads(ns.out.read_text())
+        if before["nproc"] != ns.nproc:
+            raise SystemExit(
+                f"{ns.out} holds runs with {before['nproc']} workers; use another --out"
+            )
+        rows = before["rows"]
     have = {Point(**r["point"]) for r in rows}
     bad = 0
     for i, p in enumerate(points, 1):
@@ -101,6 +108,8 @@ def run(ns: argparse.Namespace) -> int:
             bad += 1
             continue
         r = json.loads((run_dir / "result.json").read_text())
+        if rows and rows[0]["devices"] != r["devices"]:
+            raise SystemExit(f"{ns.out} holds runs from other devices; use another --out")
         rows.append({"point": asdict(p), **{k: v for k, v in r.items() if k != "curve"}})
         out = {"commit": commit, **machine(r), "nproc": ns.nproc,
                "command": " ".join(sys.orig_argv[1:]), "rows": rows}  # fmt: skip
@@ -188,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(required=True)
     r = sub.add_parser("run")
     r.add_argument("--nproc", type=int, required=True, help="GPUs to use")
-    r.add_argument("--out", type=Path, default=Path("results/sweep.json"))
+    r.add_argument("--out", type=Path, default=Path("results/sweep_gpu.json"))
     r.add_argument("--runs", type=Path, default=Path("runs/sweep"))
     r.add_argument("--steps", type=int, default=500)
     r.add_argument("--intervals", type=int, nargs="+", default=[10, 50, 200])

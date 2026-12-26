@@ -4,8 +4,6 @@ name: measure
 # hand on main; the collected files belong in results/.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [.github/workflows/measure.yml, src/dtfr/soak.py, src/dtfr/sweep.py, experiments/**]
 
 concurrency:
   group: measure-${{ github.ref }}
