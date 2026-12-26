@@ -16,7 +16,8 @@ ranks. Faults are injected at a chosen step, and the run recovers in one of thre
 
 ## Quickstart
 
-Linux with two or more CUDA GPUs, Python 3.12 or later, and [uv](https://docs.astral.sh/uv/):
+Linux with CUDA GPUs, Python 3.12 or later, and [uv](https://docs.astral.sh/uv/). The commands use
+four GPUs; set `--nproc-per-node` to the number you have, at least two.
 
 ```bash
 git clone https://github.com/Esoteriikos/distributed-training-failure-recovery

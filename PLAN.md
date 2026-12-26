@@ -6,7 +6,15 @@ From the roadmap in `Github_Updates/github-roadmap.md`. Standards in `Github_Upd
 
 ## Status
 
-@@STATUS@@
+2026-12-26:
+
+- **Level 1**: built. The three modes, the four faults, checkpoints, snapshots and metrics are in,
+  and CI runs whole jobs under `torchrun` with a kill, a termination and a hang in each mode. In
+  those jobs recovered and undisturbed loss curves differ by about 1e-7, and the sample counts are
+  equal. CI uses the gloo backend. The level closes with the first run of `pytest -m gpu` and of
+  the quickstart on a machine with CUDA GPUs, which is what exercises NCCL and its abort path.
+- **Level 2**: the sweep and its tables are built (`dtfr.sweep`). Open: the measurements.
+- **Level 3 and 4**: open.
 
 ## The question
 
@@ -148,5 +156,7 @@ Recorded as they are made.
 - 2026-12-26 **Check the sample count in every step.** A failed NCCL operation can return without
   an error and leave garbage. The last reduction of a step carries the number of samples, and a
   step whose count is wrong is thrown away.
+- 2026-12-26 **A loss tolerance of 1e-4 in the job tests.** Correct recoveries stay near 1e-7. A
+  test shows that lost moments, a wrong update count or a skipped batch exceed the limit.
 - 2026-12-26 **Synchronous writes in the baseline.** That is what a plain training script does.
   `--ckpt-write async` gives `full` the same writer as the others, to separate the two effects.
