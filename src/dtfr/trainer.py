@@ -35,8 +35,8 @@ from .comm import Comm, PeerLost
 from .config import Config, Fault
 from .data import GlobalBatchSampler, encode, load_text
 from .model import ModelConfig, build_model
-from .sharding import ShardedAdam, unflatten_into
-from .snapshots import ShardLost, Snapshots, move_shards
+from .sharding import ShardedAdam, ShardLayout, unflatten_into
+from .snapshots import ShardLost, Snapshots, move_shards, new_layout
 
 DONE = 0
 STOPPED = 10  # state is on disk, restart me
@@ -133,7 +133,10 @@ class Trainer:
         self.ddp = self.model = self.opt = None
         gc.collect()
         self.model = build_model(self.model_cfg, self.cfg.seed, self.device)
-        self.opt = ShardedAdam(self.model, self.comm.rank, self.comm.world, self.cfg.lr)
+
+    def make_optimizer(self, layout: ShardLayout | None = None) -> None:
+        comm = self.comm
+        self.opt = ShardedAdam(self.model, comm.rank, comm.world, self.cfg.lr, layout)
 
     def start_training(self) -> None:
         ids = [self.device] if self.device.type == "cuda" else None
@@ -167,8 +170,10 @@ class Trainer:
         seq = self.comm.agree_min(self.snaps.newest.seq)
         snap = self.snaps.roll_back(seq)
         unflatten_into(snap.model, list(self.model.parameters()))
+        self.make_optimizer(new_layout(snap, members))
         self.opt.updates = snap.updates
-        move_shards(snap, self.opt, self.comm)
+        sent = move_shards(snap, self.opt, self.comm)
+        self.log(event="moved", sent_bytes=4 * sent, shard_bytes=4 * self.opt.flat.numel())
         self.step = snap.step
         self.start_training()
 
@@ -218,6 +223,7 @@ class Trainer:
         self.snaps = Snapshots(self.device)
         try:
             self.open_generation(self.start.gen, self.start.members)
+            self.make_optimizer()
             if self.start.resume:
                 self.load_from_disk()
             self.start_training()

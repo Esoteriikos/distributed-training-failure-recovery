@@ -31,6 +31,7 @@ class Checkpoint:
     gen: int
     world: int
     updates: int
+    owners: list[int]
 
 
 def list_complete(root: Path) -> list[Checkpoint]:
@@ -86,7 +87,8 @@ class Checkpointer:
         # The generation is in the name: after a rollback the same step is written again,
         # possibly by fewer ranks, and must not mix with what is already there.
         path = self.root / f"step_{step:08d}_gen{self.gen:06d}"
-        meta = {"step": step, "gen": self.gen, "world": self.world, "updates": opt.updates}
+        meta = {"step": step, "gen": self.gen, "world": self.world}
+        meta |= {"updates": opt.updates, "owners": opt.layout.owners}
         self.thread = threading.Thread(target=self._write, args=(path, meta, shapes, copied))
         self.thread.daemon = True
         self.thread.start()
@@ -114,7 +116,7 @@ class Checkpointer:
 def load(ckpt: Checkpoint, model: nn.Module, opt: ShardedAdam) -> None:
     """Load at the current world size, whatever it was when the checkpoint was written."""
     model.load_state_dict(torch.load(ckpt.path / "model.pt", map_location="cpu"))
-    written = ShardLayout(opt.layout.sizes, ckpt.world)
+    written = ShardLayout(opt.layout.sizes, ckpt.world, ckpt.owners)
     for r in range(ckpt.world):
         wanted = {i: s for i, s in written.slots(r).items() if i in opt.slots}
         if wanted:

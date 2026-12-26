@@ -30,7 +30,8 @@ class Snapshot:
     seq: int
     step: int
     updates: int
-    members: list[int]  # worker ids in the rank order the shards were cut for
+    members: list[int]  # worker ids in the rank order of `layout`
+    layout: ShardLayout
     model: Tensor
     shards: dict[int, Tensor]  # rank in `members` -> flat shard
 
@@ -69,7 +70,9 @@ class Snapshots:
         model_copy = to_host(flatten(list(model.parameters())))
         comm.sync()
         comm.confirm()
-        self.kept.append(Snapshot(seq, step, opt.updates, list(comm.members), model_copy, shards))
+        self.kept.append(
+            Snapshot(seq, step, opt.updates, list(comm.members), opt.layout, model_copy, shards)
+        )
 
     def roll_back(self, seq: int) -> Snapshot:
         self.kept = [s for s in self.kept if s.seq <= seq]
@@ -92,16 +95,26 @@ def find_holders(old: list[int], new: list[int]) -> list[int]:
     return holders
 
 
-def move_shards(snap: Snapshot, opt: ShardedAdam, comm: Comm) -> None:
-    """Fill `opt.flat` for the new world size from the shards the survivors hold."""
-    old_layout = ShardLayout(opt.layout.sizes, len(snap.members))
-    old_slots = [old_layout.slots(r) for r in range(old_layout.world)]
+def new_layout(snap: Snapshot, members: list[int]) -> ShardLayout:
+    return snap.layout.after_loss([snap.members.index(w) for w in members])
+
+
+def plan_moves(old: ShardLayout, holders: list[int], new: ShardLayout) -> list[tuple[int, int]]:
+    """For each parameter, the rank that holds its state and the rank that will own it.
+    `holders` is the outcome of `find_holders`; both ranks count in the new group."""
+    return [(holders[a], b) for a, b in zip(old.owners, new.owners, strict=True)]
+
+
+def move_shards(snap: Snapshot, opt: ShardedAdam, comm: Comm) -> int:
+    """Fill `opt.flat` for the new world size from the shards the survivors hold. Returns
+    the number of elements this rank sent."""
+    old_slots = [snap.layout.slots(r) for r in range(snap.layout.world)]
     holders = find_holders(snap.members, comm.members)
     sends, recvs = [], []
     # Every rank walks the parameters in the same order, so the k-th send between a pair
     # of ranks always meets the k-th receive.
-    for i, old_owner in enumerate(old_layout.owners):
-        src, dst = holders[old_owner], opt.layout.owners[i]
+    for i, (src, dst) in enumerate(plan_moves(snap.layout, holders, opt.layout)):
+        old_owner = snap.layout.owners[i]
         if comm.rank == src:
             piece = snap.shards[old_owner][old_slots[old_owner][i]]
             if src == dst:
@@ -112,3 +125,4 @@ def move_shards(snap: Snapshot, opt: ShardedAdam, comm: Comm) -> None:
             recvs.append((opt.flat[opt.slots[i]], src))
     comm.exchange(sends, recvs)
     comm.sync()
+    return sum(t.numel() for t, _ in sends)
