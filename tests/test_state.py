@@ -10,8 +10,15 @@ import torch
 from dtfr import checkpoint
 from dtfr.comm import PeerLost
 from dtfr.model import ModelConfig, build_model
-from dtfr.sharding import ShardedAdam
-from dtfr.snapshots import ShardLost, Snapshots, find_holders, move_shards
+from dtfr.sharding import ShardedAdam, ShardLayout
+from dtfr.snapshots import (
+    ShardLost,
+    Snapshots,
+    find_holders,
+    move_shards,
+    new_layout,
+    plan_moves,
+)
 
 CPU = torch.device("cpu")
 MODEL = ModelConfig(vocab_size=20, context=8, d_model=16, n_heads=2, n_layers=2)
@@ -67,9 +74,9 @@ def moments(step):
     return [torch.rand(2 * p.numel(), generator=gen) for p in model.parameters()]
 
 
-def make_rank(rank, world, step=None):
+def make_rank(rank, world, step=None, layout=None):
     model = build_model(MODEL, step or 0, CPU)
-    opt = ShardedAdam(model, rank, world, lr=1e-3)
+    opt = ShardedAdam(model, rank, world, lr=1e-3, layout=layout)
     if step is not None:
         opt.updates = step
         whole = moments(step)
@@ -102,8 +109,8 @@ def test_survivors_rebuild_all_optimizer_state(world, dead):
     survivors = [w for w in range(world) if w not in dead]
 
     def restore(w, comm):
-        _, opt = make_rank(comm.rank, comm.world)
         snap = snaps[w].roll_back(1)
+        _, opt = make_rank(comm.rank, comm.world, layout=new_layout(snap, survivors))
         opt.updates = snap.updates
         move_shards(snap, opt, comm)
         assert_state(opt, 6)
@@ -137,13 +144,56 @@ def test_interrupted_exchange_keeps_the_previous_snapshot():
         assert snaps[w].roll_back(min(newest)).step == 6
 
     def restore(w, comm):
-        _, opt = make_rank(comm.rank, comm.world)
         snap = snaps[w].newest
+        _, opt = make_rank(comm.rank, comm.world, layout=new_layout(snap, comm.members))
         opt.updates = snap.updates
         move_shards(snap, opt, comm)
         assert_state(opt, 6)
 
     on_ranks([0, 1], restore)
+
+
+def test_state_survives_one_loss_after_another():
+    """The layout of each generation builds on the one before."""
+    snaps = snapshot_all(5, [6])
+    members = [0, 1, 2, 3, 4]
+    for lost in (1, 4, 0):
+        members = [w for w in members if w != lost]
+
+        def restore(w, comm):
+            snap = snaps[w].newest
+            model, opt = make_rank(comm.rank, comm.world, layout=new_layout(snap, comm.members))
+            opt.updates = snap.updates
+            move_shards(snap, opt, comm)
+            assert_state(opt, 6)
+            snaps[w].take(6, model, opt, comm)
+            return list(opt.slots)
+
+        owned = on_ranks(members, restore)
+        assert sorted(sum(owned.values(), [])) == list(range(len(moments(0))))
+
+
+# The parameter sizes of a transformer: per block, an attention and an MLP part.
+SIZES = [33_000, 131_000] + 6 * [512, 512, 786_432, 1536, 262_144, 512, 512, 512,
+                                 1_048_576, 2048, 1_048_576, 512] + [512, 512, 33_000]  # fmt: skip
+
+
+def moved(old, survivors, new):
+    holders = find_holders(list(range(old.world)), survivors)
+    pairs = zip(old.sizes, plan_moves(old, holders, new), strict=True)
+    return sum(2 * n for n, (src, dst) in pairs if src != dst)
+
+
+@pytest.mark.parametrize("world", [4, 6, 8])
+def test_keeping_shards_in_place_moves_less_and_stays_balanced(world):
+    old = ShardLayout(SIZES, world)
+    for dead in range(world):
+        survivors = [r for r in range(world) if r != dead]
+        kept, fresh = old.after_loss(survivors), ShardLayout(SIZES, world - 1)
+        assert moved(old, survivors, kept) <= old.shard_size(dead)
+        assert moved(old, survivors, kept) < 0.5 * moved(old, survivors, fresh)
+        largest = max(kept.shard_size(r) for r in range(world - 1))
+        assert largest <= max(fresh.shard_size(r) for r in range(world - 1)) + 2 * max(SIZES)
 
 
 def test_neighbours_dying_together_lose_a_shard():
@@ -153,10 +203,10 @@ def test_neighbours_dying_together_lose_a_shard():
         find_holders([0, 1, 2, 3], [0, 3])
 
 
-def write_all(root, world, step, gen=0):
+def write_all(root, world, step, gen=0, layout=None):
     for rank in reversed(range(world)):
         writer = checkpoint.Checkpointer(root, gen, rank, world, CPU)
-        writer.save(step, *make_rank(rank, world, step))
+        writer.save(step, *make_rank(rank, world, step, layout))
         writer.wait()
 
 
@@ -171,6 +221,18 @@ def test_checkpoint_loads_at_another_world_size(tmp_path, before, after):
         assert_state(opt, 9)
         for a, b in zip(model.parameters(), reference.parameters(), strict=True):
             assert torch.equal(a, b)
+
+
+def test_checkpoint_of_a_layout_that_grew_out_of_a_loss(tmp_path):
+    sizes = [m.numel() // 2 for m in moments(0)]
+    layout = ShardLayout(sizes, 4).after_loss([0, 2, 3])
+    assert layout.owners != ShardLayout(sizes, 3).owners
+    write_all(tmp_path, 3, step=9, layout=layout)
+    (found,) = checkpoint.list_complete(tmp_path)
+    for rank in range(2):
+        model, opt = make_rank(rank, 2)
+        checkpoint.load(found, model, opt)
+        assert_state(opt, 9)
 
 
 def test_incomplete_checkpoints_are_ignored(tmp_path):

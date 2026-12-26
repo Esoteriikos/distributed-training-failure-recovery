@@ -1,16 +1,15 @@
 """Who owns which parameter's optimizer state, and Adam over one rank's share.
 
 Every rank holds the full model (DDP keeps it replicated) and the Adam moments of the
-parameters it owns, as in ZeRO stage 1. Ownership is a pure function of the parameter
-sizes and the world size, so every rank and every checkpoint reader agrees on it without
-communication.
+parameters it owns, as in ZeRO stage 1. A fresh layout is a pure function of the parameter
+sizes and the world size, so all ranks agree on it without communication. After a loss the
+layout depends on the one before, so snapshots and checkpoints carry their owner list.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from functools import cached_property
 
 import torch
 import torch.distributed as dist
@@ -20,19 +19,29 @@ from torch import Tensor, nn
 class ShardLayout:
     """A shard is one flat tensor [m_a, v_a, m_b, v_b, ...] over the owned parameters."""
 
-    def __init__(self, sizes: Sequence[int], world: int) -> None:
+    def __init__(
+        self, sizes: Sequence[int], world: int, owners: Sequence[int | None] | None = None
+    ) -> None:
+        """Parameters without an owner in `owners` are given one: largest first, each to
+        the least loaded rank, ties to the lower rank."""
         self.sizes, self.world = list(sizes), world
-
-    @cached_property
-    def owners(self) -> list[int]:
-        """Largest parameter first, each to the least loaded rank; ties go to the lower."""
-        load = [0] * self.world
-        owners = [0] * len(self.sizes)
-        for i in sorted(range(len(self.sizes)), key=lambda i: (-self.sizes[i], i)):
-            r = min(range(self.world), key=lambda r: (load[r], r))
-            owners[i] = r
+        self.owners: list[int] = list(owners) if owners else [None] * len(self.sizes)
+        load = [0] * world
+        for n, r in zip(self.sizes, self.owners, strict=True):
+            if r is not None:
+                load[r] += n
+        free = [i for i, r in enumerate(self.owners) if r is None]
+        for i in sorted(free, key=lambda i: (-self.sizes[i], i)):
+            r = min(range(world), key=lambda r: (load[r], r))
+            self.owners[i] = r
             load[r] += self.sizes[i]
-        return owners
+
+    def after_loss(self, survivors: Sequence[int]) -> ShardLayout:
+        """The layout for the ranks `survivors`, in their new order. They keep what they
+        own and only the lost ranks' parameters are spread over them. A fresh layout would
+        be as balanced, but moves almost every shard."""
+        new_rank = {old: new for new, old in enumerate(survivors)}
+        return ShardLayout(self.sizes, len(survivors), [new_rank.get(r) for r in self.owners])
 
     def slots(self, rank: int) -> dict[int, slice]:
         """Parameter index -> its slice (both moments) in that rank's flat shard."""
@@ -66,13 +75,14 @@ class ShardedAdam:
         rank: int,
         world: int,
         lr: float,
+        layout: ShardLayout | None = None,
         betas: tuple[float, float] = (0.9, 0.999),
         eps: float = 1e-8,
     ) -> None:
         self.params = list(model.parameters())
         self.rank, self.world = rank, world
         self.lr, self.betas, self.eps = lr, betas, eps
-        self.layout = ShardLayout([p.numel() for p in self.params], world)
+        self.layout = layout or ShardLayout([p.numel() for p in self.params], world)
         self.updates = 0
         self.slots = self.layout.slots(rank)
         self.flat = torch.zeros(self.layout.shard_size(rank), device=self.params[0].device)
