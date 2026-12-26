@@ -27,6 +27,11 @@ jobs:
       matrix:
         python: ["3.12", "3.13"]
         select: ["not jobs"]
+        include:
+          - {python: "3.12", select: "jobs", keyword: "full"}
+          - {python: "3.12", select: "jobs", keyword: "elastic"}
+          - {python: "3.12", select: "jobs", keyword: "peer and matches"}
+          - {python: "3.12", select: "jobs", keyword: "not matches and not full"}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -41,4 +46,4 @@ jobs:
           uv pip install "$(grep -oE '^torch==[0-9.]+' locked.txt)" \
             --index-url https://download.pytorch.org/whl/cpu
           uv pip install --no-deps -e .
-      - run: uv run --no-sync pytest --durations=10 -m "${{ matrix.select }}"
+      - run: uv run --no-sync pytest --durations=10 -m "${{ matrix.select }}" -k "${{ matrix.keyword }}"
