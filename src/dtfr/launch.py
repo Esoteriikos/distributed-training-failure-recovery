@@ -29,11 +29,19 @@ from torch.distributed import Store
 
 from . import metrics
 from .config import Config, add_config_args, config_from
-from .trainer import DONE, LEFT, PEER_FAILED, POLL, SHARD_LOST, STOPPED, Start, connect
+from .trainer import (
+    DONE,
+    GENS_PER_RESTART,
+    LEFT,
+    PEER_FAILED,
+    POLL,
+    SHARD_LOST,
+    STOPPED,
+    Start,
+    connect,
+)
 
 HEALTHY = {DONE, STOPPED, PEER_FAILED, SHARD_LOST}
-# Generations count up across torchrun restarts, so checkpoints and logs stay ordered.
-GENS_PER_RESTART = 1000
 
 
 class EventLog:

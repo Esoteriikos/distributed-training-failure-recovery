@@ -28,10 +28,12 @@ jobs:
         python: ["3.12", "3.13"]
         select: ["not jobs"]
         include:
-          - {python: "3.12", select: "jobs", keyword: "full"}
-          - {python: "3.12", select: "jobs", keyword: "elastic"}
+          - {python: "3.12", select: "jobs", keyword: "full and not during"}
+          - {python: "3.12", select: "jobs", keyword: "elastic and not during"}
           - {python: "3.12", select: "jobs", keyword: "peer and matches"}
-          - {python: "3.12", select: "jobs", keyword: "not matches and not full"}
+          - {python: "3.12", select: "jobs", keyword: "not matches and not full and not during"}
+          - {python: "3.12", select: "jobs", keyword: "during and not peer and not neighbour"}
+          - {python: "3.12", select: "jobs", keyword: "during and peer or neighbour_lost"}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

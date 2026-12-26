@@ -1,4 +1,4 @@
-"""dtfr.launch with the test trainer. torchrun or the agent below starts it per rank."""
+"""dtfr.launch with the test trainer. torchrun starts it once per rank."""
 
 import sys
 from pathlib import Path
