@@ -1,5 +1,4 @@
 import json
-import sys
 
 import pytest
 
@@ -8,7 +7,6 @@ from dtfr import sweep
 
 
 @pytest.mark.jobs
-@pytest.mark.skipif(sys.platform == "win32", reason="the sweep starts jobs with torchrun")
 def test_sweep_from_run_to_table(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sweep, "LAUNCH", [agent.LAUNCH])
     out = tmp_path / "sweep.json"
