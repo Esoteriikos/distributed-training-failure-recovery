@@ -48,20 +48,21 @@ class Comm:
         )
         self._open = True
 
-    def call_off(self) -> None:
+    def call_off(self) -> str:
         """Called from the watcher thread. The flag is set before the abort, so a result
-        released by the abort is never mistaken for a good one."""
+        released by the abort is never mistaken for a good one. Returns what happened."""
         self.called_off.set()
-        self._abort()
+        return self._abort()
 
-    def _abort(self) -> None:
+    def _abort(self) -> str:
         with self._lock:
             if not self._open:
-                return
+                return "already closed"
             try:
                 dist.group.WORLD._get_backend(self.device).abort()
-            except (RuntimeError, AttributeError, ValueError):
-                pass  # the backend cannot abort; its own socket errors end the wait
+            except (RuntimeError, AttributeError, ValueError) as e:
+                return f"abort failed: {e!r}"  # the survivors then sit out the timeout
+            return "aborted"
 
     def close(self, broken: bool = False) -> None:
         if broken:

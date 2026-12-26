@@ -113,7 +113,7 @@ class Trainer:
             comm = self.comm
             if comm is not None and not comm.called_off.is_set():
                 if store.check([f"plan/{comm.gen + 1}"]):
-                    comm.call_off()
+                    self.log(event="called_off", outcome=comm.call_off()[:300])
             time.sleep(POLL)
 
     @staticmethod
