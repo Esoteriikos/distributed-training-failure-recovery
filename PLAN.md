@@ -34,7 +34,7 @@ once failures are rare. The results have to show where that crossover sits.
 ## The baseline
 
 What a plain `torchrun` job does: write a full checkpoint to disk every N steps,
-synchronously, from rank 0. When any worker dies, every worker is killed and the
+synchronously, each rank its own part. When any worker dies, every worker is killed and the
 whole group restarts with the same world size, loads the last checkpoint, and
 redoes every step since. Steps lost is uniform on [0, N). Recovery time is process
 start plus checkpoint load plus the redo. Overhead is the synchronous write every
