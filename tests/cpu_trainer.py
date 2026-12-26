@@ -11,9 +11,9 @@ from dtfr.trainer import Start, run_and_exit
 
 
 def close_connections(store_port: int) -> None:
-    """What an NCCL abort does for this rank's pending operations, for gloo. Its own abort()
-    leaves them waiting, and so does destroy_process_group() for the ranks at the other
-    end. Every TCP connection of this process that does not go to the store is gloo's."""
+    """What an NCCL abort does for this rank's pending operations, for gloo: its own abort()
+    returns and leaves them waiting. Closing both ends also frees the ranks that wait for
+    this one. Every TCP connection of this process that does not go to the store is gloo's."""
     for name in os.listdir("/proc/self/fd"):
         try:
             if not os.readlink(f"/proc/self/fd/{name}").startswith("socket:"):

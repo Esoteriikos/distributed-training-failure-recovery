@@ -49,56 +49,71 @@ the group, so that a creation rarely fails in the first place.
 **Before sending:** search the PyTorch issues for `group_count`, and run the script on the current
 nightly.
 
-## 2. PyTorch: a destroyed gloo group keeps its peers waiting
+## 2. PyTorch: `abort()` on a gloo group returns but does not end the wait
 
-**Where:** the gloo backend, `ProcessGroupGloo.abort` and `destroy_process_group`. Seen in torch
-2.16.0 on Linux.
+**Where:** the gloo backend, `ProcessGroupGloo.abort`. Seen in torch 2.16.0 on Linux.
 
 **What happens.** Four ranks run an all-reduce and rank 1 is killed. Ranks 0 and 2 get a connection
-error at once. Rank 3 exchanges data only with 0 and 2. When those call `destroy_process_group()`
-and carry on with other work, their connections to rank 3 stay open, and rank 3 waits until the
-timeout of the group, 30 minutes by default. Calling `abort()` on the backend in rank 3 returns
-without an error and does not end the wait. It ends at once when ranks 0 and 2 exit.
+error at once. Rank 3 exchanges data only with 0 and 2, so it keeps waiting. Calling `abort()` on
+its backend from another thread returns without an error, and rank 3 still waits until the timeout
+of the group, 30 minutes by default. With NCCL, an abort is documented to end pending operations.
+Programs that recover inside the process and are tested with gloo behave differently in the test
+than in production.
 
-With NCCL, an abort is documented to end pending operations. Programs that recover inside the
-process and are tested with gloo see a different behaviour in the test than in production.
+Two things decide whether rank 3 is freed by the others. If ranks 0 and 2 call
+`destroy_process_group()` and nothing else refers to the group, their connections close and rank 3
+fails at once. If something still refers to it, the connections stay open and rank 3 waits. A
+`DistributedDataParallel` wrapper has this effect even after it was deleted and collected.
 
 **Reproduce** (one machine, no GPU needed; the script starts its four ranks itself):
 
 ```python
-import os, signal, subprocess, sys, time
+import os, signal, subprocess, sys, threading, time
 from datetime import timedelta
 
 if len(sys.argv) == 1:
     ranks = [subprocess.Popen([sys.executable, __file__, str(r)]) for r in range(4)]
-    sys.exit([p.wait() for p in ranks] and 0)
+    sys.exit(max(abs(p.wait()) for p in ranks[2:]))
 
 import torch
 import torch.distributed as dist
 
 rank = int(sys.argv[1])
 dist.init_process_group("gloo", store=dist.FileStore("/tmp/repro_gloo", -1), rank=rank,
-                        world_size=4, timeout=timedelta(seconds=9))
+                        world_size=4, timeout=timedelta(seconds=7))
 dist.all_reduce(torch.ones(100))
 if rank == 1:
     time.sleep(0.5)
     os.kill(os.getpid(), signal.SIGKILL)
+
+
+def abort():
+    time.sleep(2)
+    dist.group.WORLD._get_backend(torch.device("cpu")).abort()
+    print("rank 3: abort() returned", flush=True)
+
+
+if rank == 3:
+    threading.Thread(target=abort).start()
 start = time.time()
 try:
     dist.all_reduce(torch.ones(100))
 except RuntimeError:
     print(f"rank {rank}: failed after {time.time() - start:.1f} s", flush=True)
 if rank != 3:
-    dist.destroy_process_group()
-    time.sleep(12)  # carry on with something else
+    time.sleep(9)  # carry on with something else, the group still exists
+os._exit(0)
 ```
 
-Output with torch 2.16.0: ranks 0 and 2 fail after 0.5 s, rank 3 after 9.0 s, the timeout. Delete
-`/tmp/repro_gloo` before a second run.
+```text
+@@OUT@@
+```
 
-**Suggested fix.** Let `ProcessGroupGloo::abort` and `shutdown` close the pairs of the context, so
-that pending operations fail on both ends. If that is not wanted, `abort` should raise instead of
-returning as if it had worked.
+Delete `/tmp/repro_gloo` before a second run.
+
+**Suggested fix.** Let `ProcessGroupGloo::abort` close the pairs of the context, so that pending
+operations fail on both ends. If that is not wanted, `abort` should raise instead of returning as
+if it had worked.
 
 **What this repository does meanwhile.** Only the tests use gloo. `tests/cpu_trainer.py` shuts the
 group's sockets down when the group is aborted.

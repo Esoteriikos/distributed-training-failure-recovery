@@ -74,10 +74,10 @@ appears, and every survivor aborts it when it leaves the generation.
 The need for this was invisible for a while. In a ring of three workers both survivors are
 neighbours of the dead one and get a connection error at once, and all tests passed. The first
 sweep with four workers showed recoveries of 60 seconds. The survivor opposite the dead worker
-exchanges data only with the other survivors, and it sat out the whole timeout. Plain PyTorch does
-the same with the gloo backend that the tests use: its `abort` does not end the wait, and
-`destroy_process_group` leaves the connections of the others open (see [upstream](upstream.md)).
-The test trainer now closes the connections when the group is aborted, which is what the NCCL abort
+exchanges data only with the other survivors, and it sat out the whole timeout. The gloo
+backend, which the tests use, has no working abort: the call returns and the wait goes on. Destroying
+the group on the other ranks did not help either, because a DDP wrapper keeps the connections open
+even after it is gone (see [upstream](upstream.md)). The test trainer now closes the connections when the group is aborted, which is what the NCCL abort
 stands for, and the tests lose each of four workers in turn with a limit on the recovery time.
 
 **Garbage** can come back from an operation that was aborted. The last reduction of each step also
