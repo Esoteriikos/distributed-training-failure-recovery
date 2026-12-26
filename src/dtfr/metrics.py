@@ -77,8 +77,10 @@ def analyze(logs: list[dict], events: list[dict]) -> dict:
         at(g, s) - at(g, s - 1) for g, s in done if (g, s - 1) in done and s - 1 > opened.get(g, 0)
     ]
     times = [r["t"] for r in logs]
+    backends = {r["backend"] for r in logs if "backend" in r}
     writes = [v for v in ckpt.values() if v > 1e-4]
     return {
+        "backend": ", ".join(sorted(backends)),
         "steps": len(curve),
         "final_loss": curve[-1]["loss"] if curve else None,
         "final_world": curve[-1]["world"] if curve else None,

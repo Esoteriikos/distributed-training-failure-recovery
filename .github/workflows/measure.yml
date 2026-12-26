@@ -1,0 +1,82 @@
+name: measure
+
+# Recovery soak, sweep and optimizer-state experiments on GitHub-hosted runners. Start it by
+# hand on main; the collected files belong in results/.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/measure.yml, src/dtfr/soak.py, src/dtfr/sweep.py, experiments/**]
+
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: soak-0, run: "tests/on_runner.py soak --first-seed 0 $SOAK"}
+          - {name: soak-1, run: "tests/on_runner.py soak --first-seed 15 $SOAK"}
+          - {name: soak-2, run: "tests/on_runner.py soak --first-seed 30 $SOAK"}
+          - {name: soak-3, run: "tests/on_runner.py soak --first-seed 45 $SOAK"}
+          - {name: sweep-1, run: "tests/on_runner.py sweep run --seeds 1 $SWEEP"}
+          - {name: sweep-2, run: "tests/on_runner.py sweep run --seeds 2 $SWEEP"}
+          - {name: sweep-3, run: "tests/on_runner.py sweep run --seeds 3 $SWEEP"}
+          - {name: state_movement, run: "experiments/state_movement.py --out out.json"}
+          - {name: dropped_moments, run: "experiments/dropped_moments.py --out out.json"}
+    env:
+      SOAK: >-
+        --nproc 4 --jobs 15 --steps 30 --tolerance 1e-4 --out out.json --
+        --data=sonnets --context=32 --d-model=32 --n-heads=2 --n-layers=2 --global-batch=24
+        --micro-batch=3 --lr=0.003 --ckpt-every=8 --hang-timeout=3 --warmup-timeout=15
+      SWEEP: >-
+        --nproc 4 --steps 150 --intervals 10 50 --peer-intervals 1 10 --failures 0 1
+        --out out.json -- --data=sonnets --context=64 --d-model=128 --n-heads=4 --n-layers=4
+        --global-batch=32 --micro-batch=8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install the locked versions, with the small torch build
+        run: |
+          uv export --frozen --no-hashes --no-emit-project > locked.txt
+          grep -E '^numpy==' locked.txt > ci.txt
+          uv pip install -r ci.txt
+          uv pip install "$(grep -oE '^torch==[0-9.]+' locked.txt)" \
+            --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --no-deps -e .
+          rm locked.txt ci.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - run: uv run --no-sync python ${{ matrix.run }}
+      - if: always()
+        run: mv out.json ${{ matrix.name }}.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.json
+
+  collect:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: parts, merge-multiple: true}
+      - run: |
+          mkdir out
+          for t in soak sweep; do
+            jq -s '.[0] + {rows: (map(.rows) | add), commands: map(.command)} | del(.command)' \
+              parts/$t-*.json > out/$t.json
+          done
+          cp parts/state_movement.json parts/dropped_moments.json out/
+          jq '{jobs: (.rows|length), ok: ([.rows[]|select(.ok)]|length),
+               worst: ([.rows[].max_loss_diff // empty]|max)}' out/soak.json
+      - uses: actions/upload-artifact@v4
+        with: {name: results, path: out}
