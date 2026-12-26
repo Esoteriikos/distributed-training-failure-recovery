@@ -1,6 +1,6 @@
 """Many jobs with several random faults each, every one checked against an undisturbed job.
 
-    python -m dtfr.soak --nproc 4 --jobs 20 --out results/soak.json
+    python -m dtfr.soak --nproc 4 --jobs 20 --out results/soak_gpu.json
 
 Each job draws its faults from its own seed: how many, which kind, in which step or
 recovery, and which worker. Apart from the faults all jobs are the same, so each has to end
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--most-faults", type=int, default=3)
     p.add_argument("--tolerance", type=float, default=1e-2, help="largest loss difference")
     p.add_argument("--job-timeout", type=float, default=900)
-    p.add_argument("--out", type=Path, default=Path("results/soak.json"))
+    p.add_argument("--out", type=Path, default=Path("results/soak_gpu.json"))
     p.add_argument("--runs", type=Path, default=Path("runs/soak"))
     p.add_argument("extra", nargs="*", help="after --: options passed on to dtfr.launch")
     ns = p.parse_args(argv)
