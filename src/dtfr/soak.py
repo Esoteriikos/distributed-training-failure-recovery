@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
                 "fired": sum(f["faults"] for f in r["failures"]),
                 "recoveries": len(r["failures"]),
                 "steps_lost": r["steps_lost"],
+                "slowest_recovery_s": max((f["recovery_s"] or 0 for f in r["failures"]), default=0),
                 "final_world": r["final_world"],
             }
             row["ok"] = bool(
@@ -105,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
             "tolerance": ns.tolerance, "command": " ".join(sys.orig_argv[1:]), "rows": rows,
         }, indent=1))  # fmt: skip
     worst = max((r["max_loss_diff"] for r in rows if "max_loss_diff" in r), default=None)
+    slowest = max((r["slowest_recovery_s"] for r in rows if "slowest_recovery_s" in r), default=0)
+    print(f"slowest recovery {slowest:.1f} s")
     print(f"{len(rows) - bad} of {len(rows)} jobs match the undisturbed one, "
           f"largest loss difference {worst}")  # fmt: skip
     return 1 if bad else 0
