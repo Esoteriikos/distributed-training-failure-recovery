@@ -4,6 +4,10 @@ From the roadmap in `Github_Updates/github-roadmap.md`. Standards in `Github_Upd
 
 **Key features:** fast checkpoints, restart on fewer workers, fault injection.
 
+## Status
+
+@@STATUS@@
+
 ## The question
 
 When a worker dies during data-parallel training, how little work and how little
@@ -50,50 +54,37 @@ N steps.
 
 ## Design
 
-Processes, all on one machine, CPU only, gloo backend:
+`torchrun` starts one supervisor per GPU (`dtfr.launch`), and each supervisor owns a trainer
+(`dtfr.trainer`) as a child process. Training runs on CUDA with NCCL.
 
-- **Coordinator** (`dtfr run`): hosts a `TCPStore` that outlives any worker, spawns
-  W worker processes, injects failures on a schedule, detects failures (process exit,
-  or a heartbeat that stops while the other ranks wait in a collective), decides the
-  new membership, and records every event with a timestamp. It is the equivalent of
-  the torchrun agent plus TorchFT's lighthouse, in one Python process.
-- **Workers** (`dtfr.worker`): train a small character-level transformer with DDP.
-  Each step they read one control counter from the store (did membership change?)
-  and write one heartbeat (`step:phase`). Each process group generation has its own
-  store prefix, so a stale generation cannot collide with a new one.
-- **Checkpoints**: at a checkpoint step, after the optimizer step, each rank copies
-  its optimizer shard (and rank 0 the model) into preallocated CPU buffers, then a
-  background thread serialises them and renames the file into place. A checkpoint
-  directory is complete when all W shard files plus the manifest exist; the loader
-  picks the newest complete one and re-shards to whatever W it is running at.
-- **Peer copies**: every M steps each rank snapshots its model copy and its shard into
-  memory and sends the shard to rank r+1 (a ring). A single failure leaves every shard
-  on at least one survivor. Recovery rolls every survivor back to that snapshot, so it
-  is consistent, then moves shards to their new owners with point-to-point sends.
+- **Supervisor.** Watches its trainer. In `full` mode it fails when the trainer fails, so
+  `torchrun` restarts the job. In the other modes it reports the exit and follows the plan.
+- **Coordinator.** Part of the rank 0 supervisor. Reads exits and heartbeats from the job's
+  store, has hung trainers killed, and publishes the plan for each new generation: its members,
+  and `reform` (keep running) or `relaunch` (start again from disk).
+- **Trainer.** DDP over a sharded Adam. A watcher thread publishes the heartbeat and aborts the
+  process group when a newer plan exists.
+- **Checkpoints.** Each rank copies its shard (rank 0 also the model) to pinned buffers on the
+  device stream; a thread writes and renames the files. A reader at any world size accepts only
+  complete directories.
+- **Snapshots.** Every M steps the model and the own shard go to host memory and the shard to
+  the next rank in a ring. The last two are kept.
 
-Three recovery modes, selected with `--mode`:
+| mode | on failure | state comes from | steps lost |
+|---|---|---|---|
+| `full` (baseline) | `torchrun` restarts W workers | disk | up to N |
+| `elastic` | W-1 workers are relaunched | disk, re-sharded | up to N |
+| `peer` | W-1 workers re-form the group | host memory | up to M |
 
-| mode | on failure | state comes from | steps lost | survivors |
-|---|---|---|---|---|
-| `full` (baseline) | kill all, relaunch W | disk checkpoint | up to N | restarted |
-| `elastic` | kill all, relaunch W-1 | disk checkpoint, re-sharded | up to N | restarted |
-| `peer` | survivors re-form the group as W-1 | in-memory snapshot + neighbour's shard | up to M | keep running |
-
-Two failure kinds, plus two slowdowns: `kill` (hard: `TerminateProcess` / SIGKILL,
-no notice), `term` (SIGTERM on Linux, CTRL_BREAK on Windows: the worker finishes the
-step and exits), `hang` (the worker sleeps forever mid-step; the coordinator sees its
-heartbeat stuck in the compute phase while the others sit in the collective, kills it,
-and the crash path takes over) and `slow` (the worker sleeps a fixed time each step; a
-straggler, not a failure, and the results show what it costs).
+Faults: `kill` (SIGKILL in the middle of a step), `term` (finish the step, hand over, leave),
+`hang` (stops computing; killed when the others have waited too long), `slow` (a straggler, which
+is kept).
 
 ## Compared with TorchElastic and TorchFT
 
-**TorchElastic** (`torchrun`): the agent restarts the whole worker group when any
-worker fails, within `min:max` nodes and up to `max_restarts` times; checkpointing and
-resuming are the training script's job. Our `full` and `elastic` modes are this
-behaviour, reimplemented so the same coordinator can also run the `peer` mode and so
-that failure injection and measurement are built in. We do not reuse the elastic agent
-because it is not the thing being measured and its Windows support is thin.
+**TorchElastic** (`torchrun`): the agent restarts the whole worker group when any worker fails;
+checkpointing and resuming are the training script's job. The `full` mode is this, unchanged. The
+other two modes run under `torchrun` as well, with the supervisor absorbing the failure.
 
 **TorchFT**: fault tolerance across replica groups with a lighthouse quorum service,
 membership changes at step granularity without stopping the world, and live recovery
@@ -101,8 +92,8 @@ of a rejoining replica from a healthy peer over the network. It assumes the repl
 dimension holds full copies (DDP or the HSDP replica axis), so a survivor's own state
 is enough to go on. This project differs in two ways: optimizer state is sharded, so a
 survivor does not hold everything and the neighbour copy plus rollback is needed; and
-it runs on one CPU machine with a Python coordinator, so it is a study of the recovery
-mechanics and their cost, not a drop-in library. Where TorchFT and this project agree
+it is a study of the recovery mechanics and their cost with its own training job, not a
+drop-in library. Where TorchFT and this project agree
 (failure detection by timeout, membership from a quorum service, no disk read on
 recovery) the agreement is deliberate.
 
@@ -110,13 +101,13 @@ recovery) the agreement is deliberate.
 
 Level 1 (works):
 
-- `dtfr run --mode peer --world-size 4 --fail-at 30 --fail-kind kill` trains, loses a
-  worker, recovers on 3, finishes, and writes `results/<name>.json` with steps lost,
+- `torchrun --standalone --nproc-per-node=4 -m dtfr.launch --mode peer --inject kill@200`
+  trains, loses a worker, recovers on 3, finishes, and writes `result.json` with steps lost,
   recovery time, checkpoint overhead per step and wall time lost.
 - A recovered run's loss at each step matches an uninterrupted run within a stated
   tolerance, and the number of samples that contributed to the final model is exactly
-  steps x B. Tests assert both, for all three modes, with 2 processes, in CI.
-- README in the STANDARDS layout with one command and its real output from this CPU.
+  steps x B. Tests assert both, for all three modes, in CI.
+- README in the STANDARDS layout with one command and what it prints.
 
 Level 2 (measured): steps lost, recovery time, overhead and wall time lost for each
 mode across checkpoint intervals and failure rates, against the `full` baseline, in
@@ -133,11 +124,6 @@ world size and model size for this machine, write-up.
 
 Recorded as they are made.
 
-- 2026-12-25 **Own coordinator, not torchrun.** Measuring recovery needs control over
-  when a worker dies and what survivors do; torchrun gives neither, and its agent
-  cannot keep survivors alive.
-- 2026-12-25 **Store hosted by the coordinator, not rank 0.** With `env://` the
-  TCPStore lives in rank 0; killing rank 0 would then also kill the rendezvous.
 - 2026-12-25 **Shard the optimizer state.** Under plain DDP every rank already has
   everything, and "peer checkpoint" would be a no-op. Sharding the Adam moments is
   what makes the re-shard problem real and matches what large jobs do (ZeRO-1).
@@ -146,9 +132,21 @@ Recorded as they are made.
   is as large as the state. What is incremental is that each rank writes only its own
   shard, so the write is spread across ranks and the bytes per checkpoint do not grow
   with W.
-- 2026-12-25 **Pinned buffers only when CUDA exists.** `pin_memory()` needs a CUDA
-  context; on this CPU-only machine the staging buffers are ordinary preallocated
-  tensors and the code pins them when a GPU is present.
 - 2026-12-25 **Dropout off.** The correctness test compares loss curves across
   different world sizes; with dropout the RNG streams would differ per rank and the
   comparison would be meaningless.
+- 2026-12-26 **Supervisors under torchrun, not an own launcher.** The first design started the
+  workers itself, because `torchrun` cannot keep survivors alive. With a supervisor in between it
+  can, the baseline is the real restart, and the launch command is the usual one.
+- 2026-12-26 **Two snapshots, and agreement on one.** With a single buffer a death during the
+  ring exchange could leave survivors at different steps, or one with a half-written copy.
+- 2026-12-26 **One plan path for every change of membership.** Crash, hang and orderly leave all
+  end in a published plan, and a failure during a recovery is just a newer plan.
+- 2026-12-26 **Hang detection from who waits for whom.** A plain heartbeat timeout took a slow
+  first step for a hang. Now a rank is hung only if it computes while another one waits for it,
+  with a longer limit for the first step after a start.
+- 2026-12-26 **Check the sample count in every step.** A failed NCCL operation can return without
+  an error and leave garbage. The last reduction of a step carries the number of samples, and a
+  step whose count is wrong is thrown away.
+- 2026-12-26 **Synchronous writes in the baseline.** That is what a plain training script does.
+  `--ckpt-write async` gives `full` the same writer as the others, to separate the two effects.
