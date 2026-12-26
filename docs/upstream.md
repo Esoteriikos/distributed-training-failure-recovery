@@ -106,7 +106,10 @@ os._exit(0)
 ```
 
 ```text
-@@OUT@@
+rank 0: failed after 0.5 s
+rank 2: failed after 0.5 s
+rank 3: abort() returned
+rank 3: failed after 7.0 s
 ```
 
 Delete `/tmp/repro_gloo` before a second run.
