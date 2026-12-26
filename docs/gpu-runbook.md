@@ -54,8 +54,8 @@ Expect a summary with 500 steps, 128000 samples and 3 ranks at the end.
 ## 3. The sweep
 
 ```bash
-uv run python -m dtfr.sweep run --nproc 4 --out results/sweep.json
-uv run python -m dtfr.sweep table results/sweep.json
+uv run python -m dtfr.sweep run --nproc 4 --out results/sweep_gpu.json
+uv run python -m dtfr.sweep table results/sweep_gpu.json
 ```
 
 | needs | time | fills |

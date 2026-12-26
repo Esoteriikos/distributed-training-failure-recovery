@@ -47,15 +47,72 @@ are complete, and those need every rank.
 
 ### Moving only what has to move
 
-@@MOVES@@
+A layout for W-1 workers can be computed from scratch, and it is as balanced as the first one. It
+also gives almost every parameter a new owner, so almost every shard moves. The layout used here
+keeps what the survivors own and spreads only the lost share, largest parameter first, each to the
+least loaded rank. The owner list can then no longer be derived from the number of workers, so it
+travels with every snapshot and checkpoint.
+
+For the default model (19.1 million parameters, 146 MiB of optimizer state), averaged over
+which worker is lost:
+
+| workers | moved, in place | moved, fresh layout | largest shard, in place | largest shard, fresh |
+|---|---|---|---|---|
+| 4 to 3 | 23.9 MiB | 93.4 MiB | 50.3 MiB | 49.0 MiB |
+| 8 to 7 | 15.5 MiB | 99.9 MiB | 24.9 MiB | 22.0 MiB |
+| 16 to 15 | 8.1 MiB | 79.4 MiB | 15.5 MiB | 12.0 MiB |
+
+In place moves 3.9 to 9.8 times less. It loses on balance: the largest shard is 3 % larger with 4
+workers and 30 % with 16, because whole parameters are assigned and the big ones do not divide.
+Splitting parameters would fix that. A restart from disk starts from a fresh layout again.
+
+These are counts from the layout code (`experiments/state_movement.py`,
+`results/state_movement.json`).
 
 ### How many copies
 
-@@COPIES@@
+K copies survive any K workers lost between two snapshots. What that costs and what it buys, for the
+same model:
+
+| workers | copies | sent per rank and snapshot | host memory per rank | 2 lost at once: survived | 3 lost at once: survived |
+|---|---|---|---|---|---|
+| 4 | 1 | 37 MiB | 294 MiB | 33 % | 0 % |
+| 4 | 2 | 74 MiB | 368 MiB | 100 % | 0 % |
+| 4 | 3 | 111 MiB | 442 MiB | 100 % | 100 % |
+| 8 | 1 | 20 MiB | 226 MiB | 71 % | 29 % |
+| 8 | 2 | 40 MiB | 266 MiB | 100 % | 86 % |
+| 8 | 7 | 140 MiB | 466 MiB | 100 % | 100 % |
+| 16 | 1 | 12 MiB | 194 MiB | 87 % | 63 % |
+| 16 | 2 | 24 MiB | 218 MiB | 100 % | 97 % |
+| 16 | 15 | 180 MiB | 530 MiB | 100 % | 100 % |
+
+One copy is the default. Losing two workers between two snapshots is rare when snapshots are steps
+apart, and the disk checkpoint is still there. With few workers one copy is weak: of the pairs that
+four workers can lose, it survives only 33 %. A second copy closes that gap and is far cheaper than
+the state on every rank, which with 16 workers sends 180 MiB per rank instead of 24.
 
 ### Rolling back or dropping the lost state
 
-@@DROPPED@@
+Going back to a snapshot costs the steps since then and all the machinery above. The cheap
+alternative is to go on with zeros in place of the lost moments. What does that do to the loss?
+
+A small model was trained for 600 steps on the tiny Shakespeare text, with the moments of one of
+four shards, or of all of them, set to zero at step 300. The numbers are the loss minus that of the
+undisturbed run on the same batches, averaged over 3 seeds:
+
+| dropped | largest gap | first 50 steps after | last 50 steps |
+|---|---|---|---|
+| one shard of four | +0.0244 | +0.0078 | -0.0107 |
+| all shards | +0.1526 | +0.0419 | -0.0573 |
+
+This does not speak for the snapshots in the way expected. The loss rises for some steps and then
+falls below that of the undisturbed run, for each seed. In this small run at this learning rate,
+dropping the moments did no lasting harm. What the rollback buys is not a lower loss but the same
+run: a recovered job can be checked against an undisturbed one to 2e-07, and a fault cannot hide
+behind a change in the training. Whoever does not need that can skip the copies. Large models and
+long runs were not tried.
+
+Source: `experiments/dropped_moments.py`, `results/dropped_moments.json`, on a GitHub-hosted runner.
 
 ## Finding out that something is wrong
 
@@ -92,11 +149,54 @@ They still have the snapshot from before, since a snapshot is replaced only when
 confirmed by all. If memory is not enough because the holder of a copy died too, the survivors
 start again from disk.
 
-@@SOAK@@
+The soak (`dtfr.soak`) puts this under load: 60 jobs with four workers and 30 steps, one to three
+random faults each (kill, termination, hang, in a step or during a recovery), 115 faults in total.
+All of the 60 jobs ended with the loss curve and the sample count of the undisturbed job. The
+largest difference in the loss was 2e-07.
+
+| mode | jobs | steps lost per job | slowest recovery |
+|---|---|---|---|
+| `full` | 20 | 3.2 | 10.7 s |
+| `elastic` | 20 | 3.5 | 6.1 s |
+| `peer` | 20 | 0.6 | 5.7 s |
+
+The slowest recoveries include the 3 seconds after which a hung worker is given up. Checkpoints were
+taken every 8 steps, snapshots every step. Source: `results/soak.json`.
 
 ## Results on hosted runners
 
-@@SWEEP@@
+Four workers, a transformer with 0.8 million parameters, one worker killed in a random step, three
+seeds. Hardware: GitHub-hosted Linux runner with 4 virtual CPUs, gloo backend, torch 2.16.0, commit
+83d7759. A step without any checkpoints takes 65 ms.
+
+| mode | interval | steps lost | recovery | time lost | overhead per step |
+|---|---|---|---|---|---|
+| `full` | 10 | 6.7 | 4.75 s | 5.11 s | +3.0 % |
+| `full` | 50 | 33.3 | 4.86 s | 6.83 s | -0.7 % |
+| `elastic` | 10 | 6.7 | 2.42 s | 2.79 s | +2.8 % |
+| `elastic` | 50 | 33.3 | 2.50 s | 4.80 s | +2.4 % |
+| `peer` | 1 | 0.0 | 0.32 s | 0.24 s | +8.2 % |
+| `peer` | 10 | 6.7 | 0.30 s | 0.72 s | +2.0 % |
+
+The interval is the number of steps between disk checkpoints, or between snapshots for `peer`. The
+recovery is the time from the kill to the end of the next step. The overhead comes from runs without
+a failure, against a run without checkpoints on the same machine. Between two runs of the
+same sweep the overheads moved by up to three percentage points, so only that of `peer` with
+interval 1 stands clear of the noise.
+
+- **Most of a restart is starting.** `full` and `elastic` spend their time on new processes, imports
+  and the process group. The survivors of `peer` have all of that already.
+- **Snapshots in every step are the dearest option.** `peer` with interval 1 loses no steps and
+  costs 8.2 % in every step. With interval 10 it costs 2.0 % and loses a few steps, which is less
+  than the restart takes to begin.
+- **The baseline wins when failures are rare.** Dividing the time saved per failure by the extra
+  time per step, `peer` with a snapshot every step pays off below roughly 1000 to 1500 steps between
+  failures here, which is one to two minutes of training. The overheads are small against the
+  noise, so this is an order of magnitude. For a snapshot every 10 steps the difference to the
+  baseline is too small to tell on these machines.
+
+What this does not show: on GPUs a step, a copy to host memory and a transfer have other costs, and
+a real model takes far longer to load. Source: `results/sweep.json`.
 
 ## Results on GPUs
 

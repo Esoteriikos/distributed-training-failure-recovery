@@ -77,12 +77,36 @@ A SIGTERM sent to a trainer process from outside is handled like `term`.
 
 ## Results
 
-One sweep fills the table. It runs every mode over checkpoint intervals, failure counts and
-three seeds, and adds each result to `results/sweep.json`:
+**Back to training 15 times sooner than with a full restart.** Four workers train a transformer with
+0.8 million parameters, and one of them is killed in a random step. Averages over three seeds on a
+GitHub-hosted Linux runner with 4 virtual CPUs, gloo backend, torch 2.16.0, commit 83d7759:
+
+| mode | steps between checkpoints or snapshots | steps lost | kill to next finished step | time lost |
+|---|---|---|---|---|
+| `full` | 50 | 33.3 | 4.86 s | 6.83 s |
+| `elastic` | 50 | 33.3 | 2.50 s | 4.80 s |
+| `peer` | 1 | 0.0 | 0.32 s | 0.24 s |
+| `peer` | 10 | 6.7 | 0.30 s | 0.72 s |
 
 ```bash
-uv run python -m dtfr.sweep run --nproc 4 --out results/sweep.json
-uv run python -m dtfr.sweep table results/sweep.json
+uv run python tests/on_runner.py sweep run --nproc 4 --steps 150 --seeds 1 2 3 \
+    --intervals 10 50 --peer-intervals 1 10 --failures 0 1 --out results/sweep.json -- \
+    --data=sonnets --context=64 --d-model=128 --n-heads=4 --n-layers=4 --global-batch=32 --micro-batch=8
+```
+
+**60 of 60 jobs with random faults match an undisturbed job.** Each had one to three kills,
+terminations or hangs, 115 in total, some of them in the middle of a recovery. Every loss curve
+matched to within 2e-07, with the same number of samples. Same machines; the command is in
+[`results/soak.json`](results/soak.json).
+
+### On GPUs
+
+One sweep fills the table. It runs every mode over checkpoint intervals, failure counts and
+three seeds, and adds each result to `results/sweep_gpu.json`:
+
+```bash
+uv run python -m dtfr.sweep run --nproc 4 --out results/sweep_gpu.json
+uv run python -m dtfr.sweep table results/sweep_gpu.json
 ```
 
 Hardware: ... · torch: ... · commit: ...
@@ -136,7 +160,9 @@ survivors agree on the newest one they all have. If all holders of a shard die t
 survivors are restarted from disk.
 
 **Shards stay where they are.** Survivors keep the shards they own, and only the lost share is
-spread over them, largest parameter first, each to the least loaded rank. @@README_MOVES@@
+spread over them, largest parameter first, each to the least loaded rank. For
+the default model, going from 8 workers to 7 this way moves 15 MiB of optimizer state instead of the
+100 MiB that a fresh layout would move.
 
 **A recovery can fail too.** Every change of membership is a numbered plan. A worker that is lost
 during a recovery leads to the next plan, and the survivors drop what they are doing and follow it.

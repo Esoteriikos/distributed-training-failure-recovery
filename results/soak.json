@@ -1,0 +1,1157 @@
+{
+  "commit": "83d7759",
+  "host": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "torch": "2.16.0+cpu",
+  "devices": [],
+  "backend": "gloo",
+  "nproc": 4,
+  "steps": 30,
+  "tolerance": 0.0001,
+  "rows": [
+    {
+      "seed": 0,
+      "mode": "full",
+      "faults": [
+        "term@18:3",
+        "term@17:0"
+      ],
+      "seconds": 14.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285940446136E-8,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 4.466837644577026,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 1,
+      "mode": "elastic",
+      "faults": [
+        "term@5:0"
+      ],
+      "seconds": 8.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 2.172821044921875,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 2,
+      "mode": "peer",
+      "faults": [
+        "kill@13:0"
+      ],
+      "seconds": 6.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.20877289772033691,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 3,
+      "mode": "full",
+      "faults": [
+        "term@21:1"
+      ],
+      "seconds": 9.9,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 4.331891059875488,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 4,
+      "mode": "elastic",
+      "faults": [
+        "kill@25:2"
+      ],
+      "seconds": 8.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 5.960464477539063E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 2.28004789352417,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 5,
+      "mode": "peer",
+      "faults": [
+        "kill@28:2",
+        "kill@22:3",
+        "kill@r1:1"
+      ],
+      "seconds": 6.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 3,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.39513349533081055,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 6,
+      "mode": "full",
+      "faults": [
+        "kill@2:0",
+        "kill@r1:1",
+        "term@12:2"
+      ],
+      "seconds": 14.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285940446136E-8,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 1,
+      "slowest_recovery_s": 4.419881343841553,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 7,
+      "mode": "elastic",
+      "faults": [
+        "kill@4:1",
+        "kill@13:3"
+      ],
+      "seconds": 10.3,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 7,
+      "slowest_recovery_s": 2.1720006465911865,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 8,
+      "mode": "peer",
+      "faults": [
+        "hang@6:2"
+      ],
+      "seconds": 9.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.3060200214385986,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 9,
+      "mode": "full",
+      "faults": [
+        "kill@7:2",
+        "kill@12:1"
+      ],
+      "seconds": 14.1,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 9,
+      "slowest_recovery_s": 4.299323081970215,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 10,
+      "mode": "elastic",
+      "faults": [
+        "kill@8:0",
+        "hang@28:1",
+        "kill@r1:2"
+      ],
+      "seconds": 13.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 10,
+      "slowest_recovery_s": 4.855835914611816,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 11,
+      "mode": "peer",
+      "faults": [
+        "kill@7:3",
+        "hang@22:1"
+      ],
+      "seconds": 9.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.9868214939933182E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.256845712661743,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 12,
+      "mode": "full",
+      "faults": [
+        "term@6:2",
+        "term@17:3"
+      ],
+      "seconds": 14.3,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 4.487078905105591,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 13,
+      "mode": "elastic",
+      "faults": [
+        "kill@22:2",
+        "kill@r1:3"
+      ],
+      "seconds": 9.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 2,
+      "recoveries": 1,
+      "steps_lost": 5,
+      "slowest_recovery_s": 3.05792498588562,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 14,
+      "mode": "peer",
+      "faults": [
+        "term@25:1"
+      ],
+      "seconds": 6.9,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.21213102340698242,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 15,
+      "mode": "full",
+      "faults": [
+        "kill@7:0"
+      ],
+      "seconds": 12.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 0.0,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 6,
+      "slowest_recovery_s": 5.6518943309783936,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 16,
+      "mode": "elastic",
+      "faults": [
+        "term@15:3",
+        "kill@r1:1"
+      ],
+      "seconds": 11.5,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 2,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.636256694793701,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 17,
+      "mode": "peer",
+      "faults": [
+        "term@7:3",
+        "term@5:1",
+        "kill@14:2"
+      ],
+      "seconds": 8.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.16792798042297363,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 18,
+      "mode": "full",
+      "faults": [
+        "hang@12:0"
+      ],
+      "seconds": 15.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 3,
+      "slowest_recovery_s": 8.605721473693848,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 19,
+      "mode": "elastic",
+      "faults": [
+        "kill@14:0",
+        "term@20:2",
+        "kill@r1:3"
+      ],
+      "seconds": 13.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 3,
+      "recoveries": 2,
+      "steps_lost": 5,
+      "slowest_recovery_s": 3.511850595474243,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 20,
+      "mode": "peer",
+      "faults": [
+        "term@20:1",
+        "kill@15:3",
+        "kill@5:0"
+      ],
+      "seconds": 8.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.16783475875854492,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 21,
+      "mode": "full",
+      "faults": [
+        "hang@22:3"
+      ],
+      "seconds": 15.9,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 5,
+      "slowest_recovery_s": 8.678391456604004,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 22,
+      "mode": "elastic",
+      "faults": [
+        "kill@21:1"
+      ],
+      "seconds": 10.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 9.934107492171051E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 4,
+      "slowest_recovery_s": 2.7979822158813477,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 23,
+      "mode": "peer",
+      "faults": [
+        "term@15:0",
+        "term@6:3"
+      ],
+      "seconds": 8.1,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571969710114E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.16474485397338867,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 24,
+      "mode": "full",
+      "faults": [
+        "kill@7:3",
+        "kill@r1:2",
+        "kill@24:0"
+      ],
+      "seconds": 18.1,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 13,
+      "slowest_recovery_s": 5.631767988204956,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 25,
+      "mode": "elastic",
+      "faults": [
+        "term@22:0",
+        "term@3:3"
+      ],
+      "seconds": 12.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 2.782557487487793,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 26,
+      "mode": "peer",
+      "faults": [
+        "hang@21:1",
+        "kill@26:2",
+        "hang@3:0"
+      ],
+      "seconds": 14.5,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.2462704181671143,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 27,
+      "mode": "full",
+      "faults": [
+        "term@8:3",
+        "kill@r1:2",
+        "kill@r1:1"
+      ],
+      "seconds": 16.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 3,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 9.552836894989014,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 28,
+      "mode": "elastic",
+      "faults": [
+        "kill@9:1"
+      ],
+      "seconds": 11.0,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 2.7452566623687744,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 29,
+      "mode": "peer",
+      "faults": [
+        "kill@18:0",
+        "hang@15:1",
+        "kill@r1:2"
+      ],
+      "seconds": 13.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 3,
+      "recoveries": 2,
+      "steps_lost": 6,
+      "slowest_recovery_s": 5.466180324554443,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 30,
+      "mode": "full",
+      "faults": [
+        "kill@10:2",
+        "kill@r1:3",
+        "kill@4:0"
+      ],
+      "seconds": 19.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 4,
+      "slowest_recovery_s": 5.9391443729400635,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 31,
+      "mode": "elastic",
+      "faults": [
+        "kill@26:3"
+      ],
+      "seconds": 11.1,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 5.960464477539063E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 1,
+      "slowest_recovery_s": 2.8742568492889404,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 32,
+      "mode": "peer",
+      "faults": [
+        "kill@11:1"
+      ],
+      "seconds": 8.5,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.1846756935119629,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 33,
+      "mode": "full",
+      "faults": [
+        "term@17:1",
+        "kill@22:2",
+        "term@23:0"
+      ],
+      "seconds": 24.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 4,
+      "slowest_recovery_s": 6.054357528686523,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 34,
+      "mode": "elastic",
+      "faults": [
+        "kill@2:2",
+        "term@4:3",
+        "term@12:0"
+      ],
+      "seconds": 15.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.986821489552426E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 1,
+      "slowest_recovery_s": 2.864633560180664,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 35,
+      "mode": "peer",
+      "faults": [
+        "kill@11:2",
+        "term@20:0",
+        "kill@r1:1"
+      ],
+      "seconds": 10.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 3,
+      "recoveries": 2,
+      "steps_lost": 2,
+      "slowest_recovery_s": 2.542505979537964,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 36,
+      "mode": "full",
+      "faults": [
+        "term@4:0",
+        "kill@r1:3"
+      ],
+      "seconds": 18.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 2,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 10.662924528121948,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 37,
+      "mode": "elastic",
+      "faults": [
+        "term@16:0",
+        "kill@23:2",
+        "term@14:3"
+      ],
+      "seconds": 16.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 6,
+      "slowest_recovery_s": 3.172654151916504,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 38,
+      "mode": "peer",
+      "faults": [
+        "kill@13:3",
+        "term@3:1",
+        "kill@20:0"
+      ],
+      "seconds": 8.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.19441604614257812,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 39,
+      "mode": "full",
+      "faults": [
+        "hang@2:2"
+      ],
+      "seconds": 16.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 0.0,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 1,
+      "slowest_recovery_s": 8.833240747451782,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 40,
+      "mode": "elastic",
+      "faults": [
+        "term@23:0",
+        "kill@6:3"
+      ],
+      "seconds": 14.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.986821489552426E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 5,
+      "slowest_recovery_s": 3.084801435470581,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 41,
+      "mode": "peer",
+      "faults": [
+        "kill@14:2",
+        "term@19:0"
+      ],
+      "seconds": 8.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.1908884048461914,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 42,
+      "mode": "full",
+      "faults": [
+        "kill@9:0",
+        "kill@r1:3",
+        "kill@r1:1"
+      ],
+      "seconds": 18.0,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 3,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 9.863712072372437,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 43,
+      "mode": "elastic",
+      "faults": [
+        "kill@16:2"
+      ],
+      "seconds": 11.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 7,
+      "slowest_recovery_s": 2.9906835556030273,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 44,
+      "mode": "peer",
+      "faults": [
+        "hang@9:0",
+        "kill@r1:3"
+      ],
+      "seconds": 13.9,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285984855057E-8,
+      "fired": 2,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 5.671786785125732,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 45,
+      "mode": "full",
+      "faults": [
+        "term@4:3",
+        "kill@4:1"
+      ],
+      "seconds": 13.5,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 0.0,
+      "fired": 2,
+      "recoveries": 1,
+      "steps_lost": 3,
+      "slowest_recovery_s": 6.118948221206665,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 46,
+      "mode": "elastic",
+      "faults": [
+        "kill@20:3"
+      ],
+      "seconds": 11.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 3,
+      "slowest_recovery_s": 3.006923198699951,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 47,
+      "mode": "peer",
+      "faults": [
+        "hang@20:0",
+        "hang@14:1"
+      ],
+      "seconds": 14.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.390775046239412E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.3072588443756104,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 48,
+      "mode": "full",
+      "faults": [
+        "kill@24:2",
+        "kill@6:0",
+        "kill@17:1"
+      ],
+      "seconds": 26.0,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 5.960464477539063E-8,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 12,
+      "slowest_recovery_s": 6.025716543197632,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 49,
+      "mode": "elastic",
+      "faults": [
+        "hang@5:2"
+      ],
+      "seconds": 14.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.986821489552426E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 4,
+      "slowest_recovery_s": 6.114493370056152,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 50,
+      "mode": "peer",
+      "faults": [
+        "kill@24:2",
+        "term@4:1"
+      ],
+      "seconds": 8.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.19086146354675293,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 51,
+      "mode": "full",
+      "faults": [
+        "kill@28:1"
+      ],
+      "seconds": 13.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 5.960464477539063E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 3,
+      "slowest_recovery_s": 6.327033996582031,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 52,
+      "mode": "elastic",
+      "faults": [
+        "hang@29:0",
+        "hang@3:2"
+      ],
+      "seconds": 19.8,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.986821489552426E-7,
+      "fired": 2,
+      "recoveries": 2,
+      "steps_lost": 6,
+      "slowest_recovery_s": 6.093777894973755,
+      "final_world": 2,
+      "ok": true
+    },
+    {
+      "seed": 53,
+      "mode": "peer",
+      "faults": [
+        "term@25:1",
+        "kill@29:3",
+        "kill@13:2"
+      ],
+      "seconds": 8.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.5894571925301193E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 0,
+      "slowest_recovery_s": 0.19524598121643066,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 54,
+      "mode": "full",
+      "faults": [
+        "term@17:3"
+      ],
+      "seconds": 13.7,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 7.947285940446136E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 6.209454298019409,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 55,
+      "mode": "elastic",
+      "faults": [
+        "kill@25:1"
+      ],
+      "seconds": 11.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 5.960464477539063E-8,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.0067615509033203,
+      "final_world": 3,
+      "ok": true
+    },
+    {
+      "seed": 56,
+      "mode": "peer",
+      "faults": [
+        "hang@24:0",
+        "kill@r1:1",
+        "kill@12:2"
+      ],
+      "seconds": 14.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 3,
+      "recoveries": 2,
+      "steps_lost": 3,
+      "slowest_recovery_s": 3.25720477104187,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 57,
+      "mode": "full",
+      "faults": [
+        "kill@9:2"
+      ],
+      "seconds": 13.4,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 6.024918794631958,
+      "final_world": 4,
+      "ok": true
+    },
+    {
+      "seed": 58,
+      "mode": "elastic",
+      "faults": [
+        "kill@8:1",
+        "term@11:0",
+        "term@16:2"
+      ],
+      "seconds": 16.2,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.986821489552426E-7,
+      "fired": 3,
+      "recoveries": 3,
+      "steps_lost": 7,
+      "slowest_recovery_s": 2.986569881439209,
+      "final_world": 1,
+      "ok": true
+    },
+    {
+      "seed": 59,
+      "mode": "peer",
+      "faults": [
+        "hang@2:0"
+      ],
+      "seconds": 11.6,
+      "steps_compared": 30,
+      "same_steps": true,
+      "same_samples": true,
+      "max_loss_diff": 1.1920928955078125E-7,
+      "fired": 1,
+      "recoveries": 1,
+      "steps_lost": 0,
+      "slowest_recovery_s": 3.3349645137786865,
+      "final_world": 3,
+      "ok": true
+    }
+  ],
+  "commands": [
+    "tests/on_runner.py soak --first-seed 0 --nproc 4 --jobs 15 --steps 30 --tolerance 1e-4 --out out.json -- --data=sonnets --context=32 --d-model=32 --n-heads=2 --n-layers=2 --global-batch=24 --micro-batch=3 --lr=0.003 --ckpt-every=8 --hang-timeout=3 --warmup-timeout=15",
+    "tests/on_runner.py soak --first-seed 15 --nproc 4 --jobs 15 --steps 30 --tolerance 1e-4 --out out.json -- --data=sonnets --context=32 --d-model=32 --n-heads=2 --n-layers=2 --global-batch=24 --micro-batch=3 --lr=0.003 --ckpt-every=8 --hang-timeout=3 --warmup-timeout=15",
+    "tests/on_runner.py soak --first-seed 30 --nproc 4 --jobs 15 --steps 30 --tolerance 1e-4 --out out.json -- --data=sonnets --context=32 --d-model=32 --n-heads=2 --n-layers=2 --global-batch=24 --micro-batch=3 --lr=0.003 --ckpt-every=8 --hang-timeout=3 --warmup-timeout=15",
+    "tests/on_runner.py soak --first-seed 45 --nproc 4 --jobs 15 --steps 30 --tolerance 1e-4 --out out.json -- --data=sonnets --context=32 --d-model=32 --n-heads=2 --n-layers=2 --global-batch=24 --micro-batch=3 --lr=0.003 --ckpt-every=8 --hang-timeout=3 --warmup-timeout=15"
+  ]
+}

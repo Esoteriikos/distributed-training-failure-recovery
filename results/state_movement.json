@@ -1,0 +1,138 @@
+{
+ "source": "counted from the layout code, no hardware involved",
+ "parameters": 19112960,
+ "d_model": 512,
+ "n_layers": 6,
+ "optimizer_state_bytes": 152903680,
+ "reshard": [
+  {
+   "world": 2,
+   "moved_in_place": 0,
+   "moved_fresh": 0,
+   "largest_shard_in_place": 152903680,
+   "largest_shard_fresh": 152903680
+  },
+  {
+   "world": 4,
+   "moved_in_place": 25047040,
+   "moved_fresh": 97921024,
+   "largest_shard_in_place": 52715520,
+   "largest_shard_fresh": 51380224
+  },
+  {
+   "world": 8,
+   "moved_in_place": 16229376,
+   "moved_fresh": 104787968,
+   "largest_shard_in_place": 26143744,
+   "largest_shard_fresh": 23068672
+  },
+  {
+   "world": 16,
+   "moved_in_place": 8506112,
+   "moved_fresh": 83264256,
+   "largest_shard_in_place": 16297984,
+   "largest_shard_fresh": 12582912
+  }
+ ],
+ "copies": [
+  {
+   "world": 4,
+   "copies": 1,
+   "sent_per_rank_per_snapshot": 38797312,
+   "host_memory_per_rank": 308092928,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 0.3333333333333333,
+    "3": 0.0
+   }
+  },
+  {
+   "world": 4,
+   "copies": 2,
+   "sent_per_rank_per_snapshot": 77594624,
+   "host_memory_per_rank": 385687552,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 0.0
+   }
+  },
+  {
+   "world": 4,
+   "copies": 3,
+   "sent_per_rank_per_snapshot": 116391936,
+   "host_memory_per_rank": 463282176,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 1.0
+   }
+  },
+  {
+   "world": 8,
+   "copies": 1,
+   "sent_per_rank_per_snapshot": 20971520,
+   "host_memory_per_rank": 236789760,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 0.7142857142857143,
+    "3": 0.2857142857142857
+   }
+  },
+  {
+   "world": 8,
+   "copies": 2,
+   "sent_per_rank_per_snapshot": 41943040,
+   "host_memory_per_rank": 278732800,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 0.8571428571428571
+   }
+  },
+  {
+   "world": 8,
+   "copies": 7,
+   "sent_per_rank_per_snapshot": 146800640,
+   "host_memory_per_rank": 488448000,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 1.0
+   }
+  },
+  {
+   "world": 16,
+   "copies": 1,
+   "sent_per_rank_per_snapshot": 12582912,
+   "host_memory_per_rank": 203235328,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 0.8666666666666667,
+    "3": 0.6285714285714286
+   }
+  },
+  {
+   "world": 16,
+   "copies": 2,
+   "sent_per_rank_per_snapshot": 25165824,
+   "host_memory_per_rank": 228401152,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 0.9714285714285714
+   }
+  },
+  {
+   "world": 16,
+   "copies": 15,
+   "sent_per_rank_per_snapshot": 188743680,
+   "host_memory_per_rank": 555556864,
+   "share_survived_by_simultaneous_losses": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 1.0
+   }
+  }
+ ]
+}
