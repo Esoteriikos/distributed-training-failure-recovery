@@ -1,6 +1,6 @@
 # Worth sending upstream
 
-## PyTorch: a failed `init_process_group` changes the name of the next group
+## 1. PyTorch: a failed `init_process_group` changes the name of the next group
 
 **Where:** `torch/distributed/distributed_c10d.py`, `init_process_group` and
 `_process_group_name`. Seen in torch 2.16.0.
@@ -48,3 +48,60 @@ the group, so that a creation rarely fails in the first place.
 
 **Before sending:** search the PyTorch issues for `group_count`, and run the script on the current
 nightly.
+
+## 2. PyTorch: a destroyed gloo group keeps its peers waiting
+
+**Where:** the gloo backend, `ProcessGroupGloo.abort` and `destroy_process_group`. Seen in torch
+2.16.0 on Linux.
+
+**What happens.** Four ranks run an all-reduce and rank 1 is killed. Ranks 0 and 2 get a connection
+error at once. Rank 3 exchanges data only with 0 and 2. When those call `destroy_process_group()`
+and carry on with other work, their connections to rank 3 stay open, and rank 3 waits until the
+timeout of the group, 30 minutes by default. Calling `abort()` on the backend in rank 3 returns
+without an error and does not end the wait. It ends at once when ranks 0 and 2 exit.
+
+With NCCL, an abort is documented to end pending operations. Programs that recover inside the
+process and are tested with gloo see a different behaviour in the test than in production.
+
+**Reproduce** (one machine, no GPU needed; the script starts its four ranks itself):
+
+```python
+import os, signal, subprocess, sys, time
+from datetime import timedelta
+
+if len(sys.argv) == 1:
+    ranks = [subprocess.Popen([sys.executable, __file__, str(r)]) for r in range(4)]
+    sys.exit([p.wait() for p in ranks] and 0)
+
+import torch
+import torch.distributed as dist
+
+rank = int(sys.argv[1])
+dist.init_process_group("gloo", store=dist.FileStore("/tmp/repro_gloo", -1), rank=rank,
+                        world_size=4, timeout=timedelta(seconds=9))
+dist.all_reduce(torch.ones(100))
+if rank == 1:
+    time.sleep(0.5)
+    os.kill(os.getpid(), signal.SIGKILL)
+start = time.time()
+try:
+    dist.all_reduce(torch.ones(100))
+except RuntimeError:
+    print(f"rank {rank}: failed after {time.time() - start:.1f} s", flush=True)
+if rank != 3:
+    dist.destroy_process_group()
+    time.sleep(12)  # carry on with something else
+```
+
+Output with torch 2.16.0: ranks 0 and 2 fail after 0.5 s, rank 3 after 9.0 s, the timeout. Delete
+`/tmp/repro_gloo` before a second run.
+
+**Suggested fix.** Let `ProcessGroupGloo::abort` and `shutdown` close the pairs of the context, so
+that pending operations fail on both ends. If that is not wanted, `abort` should raise instead of
+returning as if it had worked.
+
+**What this repository does meanwhile.** Only the tests use gloo. `tests/cpu_trainer.py` shuts the
+group's sockets down when the group is aborted.
+
+**Before sending:** search the PyTorch and gloo issues for `ProcessGroupGloo abort`, and run the
+script on the current nightly.

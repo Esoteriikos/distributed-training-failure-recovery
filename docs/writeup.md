@@ -66,15 +66,19 @@ heartbeat was the first version, and it killed healthy workers during a slow fir
 trainer publishes whether it computes or waits for others, and a worker is hung only if it computes
 while another one waits for it.
 
-**Blocked** survivors are the part that took the most care. A rank may be waiting on a dead worker,
-or on a survivor that has already noticed and moved on. On NCCL, operations with a dead peer do not
-return at all, so a watcher thread aborts the process group when a new plan appears. The first
-version also had a mistake that only the sweep with four workers brought to light. A survivor that
-had noticed the failure went on to wait for the others, while its DDP wrapper and the exception it
-had caught still kept the old connections open. The survivor blocked on those connections sat there
-for the whole timeout of 60 seconds. With three workers every survivor is a neighbour of the dead
-one, and the tests had passed. Everything that refers to the old group is now released before the
-survivors meet, and the tests limit the recovery time.
+**Blocked** survivors are the part that took the most care. A survivor may be waiting for the dead
+worker, or for another survivor that has already noticed and moved on. On NCCL, operations with a
+dead peer do not return at all. A watcher thread therefore aborts the process group when a new plan
+appears, and every survivor aborts it when it leaves the generation.
+
+The need for this was invisible for a while. In a ring of three workers both survivors are
+neighbours of the dead one and get a connection error at once, and all tests passed. The first
+sweep with four workers showed recoveries of 60 seconds. The survivor opposite the dead worker
+exchanges data only with the other survivors, and it sat out the whole timeout. Plain PyTorch does
+the same with the gloo backend that the tests use: its `abort` does not end the wait, and
+`destroy_process_group` leaves the connections of the others open (see [upstream](upstream.md)).
+The test trainer now closes the connections when the group is aborted, which is what the NCCL abort
+stands for, and the tests lose each of four workers in turn with a limit on the recovery time.
 
 **Garbage** can come back from an operation that was aborted. The last reduction of each step also
 counts the samples of all ranks. A step in which the count is wrong is thrown away.
